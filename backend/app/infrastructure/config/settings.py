@@ -10,6 +10,9 @@ class Settings(BaseSettings):
     app_env: str = "development"
     database_url: str = "postgresql+psycopg://curupira:curupira@localhost:5432/curupira"
     cors_origins: str = "http://localhost:5173,http://localhost:3000"
+    jwt_secret_key: str = "change-me-in-production-dev-only"
+    jwt_algorithm: str = "HS256"
+    jwt_expire_minutes: int = 60
 
     model_config = SettingsConfigDict(
         env_file=".env",
