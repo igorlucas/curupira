@@ -1,11 +1,13 @@
 import { type FormEvent, useState } from "react";
 import { ApiError, createProperty } from "../../services/apiClient";
 import type { Property } from "../../types/api";
+import { type AreaUnit, formatArea } from "../../utils/geo";
 
 interface PropertiesSidebarProps {
   token: string;
   properties: Property[];
   selectedPropertyId: string | null;
+  areaUnit: AreaUnit;
   onSelect: (id: string) => void;
   onCreated: (prop: Property, requestToken: string) => void;
   onUnauthorized: () => void;
@@ -15,6 +17,7 @@ export function PropertiesSidebar({
   token,
   properties,
   selectedPropertyId,
+  areaUnit,
   onSelect,
   onCreated,
   onUnauthorized,
@@ -111,7 +114,7 @@ export function PropertiesSidebar({
                 >
                   <div className="font-semibold">{prop.name}</div>
                   <div className="text-xs text-slate-400">
-                    Área declarada: {prop.total_area_ha.toLocaleString("pt-BR")} ha
+                    Área declarada: {formatArea(prop.total_area_ha, areaUnit)}
                   </div>
                 </button>
               );

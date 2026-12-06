@@ -4,6 +4,7 @@ import { PlotMapEditor } from "./features/map/PlotMapEditor";
 import { PropertiesSidebar } from "./features/properties/PropertiesSidebar";
 import { ApiError, fetchApiHealth, listPlots, listProperties } from "./services/apiClient";
 import type { HealthResponse, Plot, Property } from "./types/api";
+import type { AreaUnit } from "./utils/geo";
 
 const TOKEN_STORAGE_KEY = "curupira_access_token";
 
@@ -15,6 +16,7 @@ export function App() {
   const [properties, setProperties] = useState<Property[]>([]);
   const [selectedPropertyId, setSelectedPropertyId] = useState<string | null>(null);
   const [plots, setPlots] = useState<Plot[]>([]);
+  const [areaUnit, setAreaUnit] = useState<AreaUnit>("ha");
   const tokenRef = useRef<string | null>(token);
   tokenRef.current = token;
   const selectedPropertyIdRef = useRef<string | null>(null);
@@ -126,6 +128,19 @@ export function App() {
           </span>
         </div>
         <div className="flex items-center gap-4 text-xs">
+          <label className="flex items-center gap-1.5 text-slate-400">
+            Unidade:
+            <select
+              aria-label="Unidade de área"
+              value={areaUnit}
+              onChange={(e) => setAreaUnit(e.target.value as AreaUnit)}
+              className="rounded-md border border-slate-700 bg-slate-950 px-2 py-1 text-slate-200 focus:border-emerald-500 focus:outline-none"
+            >
+              <option value="ha">Hectares (ha)</option>
+              <option value="km2">Quilômetros² (km²)</option>
+              <option value="m2">Metros² (m²)</option>
+            </select>
+          </label>
           {health && (
             <span className="text-slate-400">
               API: <strong className="text-emerald-400">{health.status.toUpperCase()}</strong>
@@ -146,6 +161,7 @@ export function App() {
           token={token}
           properties={properties}
           selectedPropertyId={selectedPropertyId}
+          areaUnit={areaUnit}
           onSelect={setSelectedPropertyId}
           onUnauthorized={handleLogout}
           onCreated={(created, requestToken) => {
@@ -161,6 +177,7 @@ export function App() {
             token={token}
             property={selectedProperty}
             plots={plots}
+            areaUnit={areaUnit}
             onUnauthorized={handleLogout}
             onPlotsUpdated={() => {
               loadPlots(token, selectedProperty.id).catch((err: unknown) => {

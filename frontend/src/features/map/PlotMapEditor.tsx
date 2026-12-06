@@ -3,7 +3,9 @@ import { type ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, createDrawnPlot, importPlotsFile } from "../../services/apiClient";
 import type { Plot, Property } from "../../types/api";
 import {
+  type AreaUnit,
   calculatePolygonAreaHa,
+  formatArea,
   type LatLngPoint,
   toClosedGeoJsonPolygon,
 } from "../../utils/geo";
@@ -12,6 +14,7 @@ interface PlotMapEditorProps {
   token: string;
   property: Property;
   plots: Plot[];
+  areaUnit: AreaUnit;
   onPlotsUpdated: () => void;
   onUnauthorized: () => void;
 }
@@ -20,6 +23,7 @@ export function PlotMapEditor({
   token,
   property,
   plots,
+  areaUnit,
   onPlotsUpdated,
   onUnauthorized,
 }: PlotMapEditorProps) {
@@ -115,7 +119,7 @@ export function PlotMapEditor({
       titleEl.textContent = plot.name;
       popupEl.appendChild(titleEl);
       popupEl.appendChild(document.createElement("br"));
-      popupEl.appendChild(document.createTextNode(`Área: ${plot.area_ha.toFixed(2)} ha`));
+      popupEl.appendChild(document.createTextNode(`Área: ${formatArea(plot.area_ha, areaUnit)}`));
       popupEl.appendChild(document.createElement("br"));
       popupEl.appendChild(document.createTextNode(`Origem: ${plot.input_source}`));
 
@@ -133,7 +137,7 @@ export function PlotMapEditor({
     if (bounds.isValid()) {
       map.fitBounds(bounds, { padding: [30, 30] });
     }
-  }, [plots, property.boundary]);
+  }, [plots, property.boundary, areaUnit]);
 
   // Renderiza rascunho de polígono desenhado
   useEffect(() => {
@@ -279,7 +283,7 @@ export function PlotMapEditor({
         <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 flex flex-wrap items-center gap-3 text-xs">
           <span className="text-amber-200">
             Clique no mapa para marcar vértices ({draftPoints.length} pontos •{" "}
-            <strong>{draftAreaHa.toFixed(2)} ha</strong> estimados)
+            <strong>{formatArea(draftAreaHa, areaUnit)}</strong> estimados)
           </span>
           <input
             type="text"
