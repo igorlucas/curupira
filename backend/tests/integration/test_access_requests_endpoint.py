@@ -42,6 +42,7 @@ def test_create_access_request_persists_and_rejects_whitespace() -> None:
             "name": "  Maria Silva  ",
             "email": "Maria@Fazenda.com",
             "organization": "   ",
+            "phone": "  (69) 99999-9999  ",
             "interest": "  Monitoramento de 500 ha de eucalipto  ",
         },
     )
@@ -50,5 +51,6 @@ def test_create_access_request_persists_and_rejects_whitespace() -> None:
     assert body["name"] == "Maria Silva"
     assert body["email"] == "maria@fazenda.com"
     assert body["organization"] is None
+    assert body["phone"] == "(69) 99999-9999"
     assert body["status"] == "pending"
     assert len(fake_db.items) == 1

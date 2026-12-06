@@ -16,6 +16,7 @@ class AccessRequestCreate(BaseModel):
     name: str = Field(min_length=2, max_length=120)
     email: EmailStr
     organization: str | None = Field(default=None, max_length=180)
+    phone: str | None = Field(default=None, max_length=40)
     interest: str = Field(min_length=5, max_length=1000)
 
     @field_validator("name", "interest", mode="before")
@@ -23,7 +24,7 @@ class AccessRequestCreate(BaseModel):
     def _strip_required(cls, v: object) -> object:
         return v.strip() if isinstance(v, str) else v
 
-    @field_validator("organization", mode="before")
+    @field_validator("organization", "phone", mode="before")
     @classmethod
     def _normalize_org(cls, v: object) -> object:
         if isinstance(v, str):
@@ -37,6 +38,7 @@ class AccessRequestResponse(BaseModel):
     name: str
     email: str
     organization: str | None
+    phone: str | None
     interest: str
     status: str
     created_at: datetime
@@ -58,6 +60,7 @@ def create_access_request(
         name=payload.name.strip(),
         email=payload.email.lower(),
         organization=payload.organization.strip() if payload.organization else None,
+        phone=payload.phone.strip() if payload.phone else None,
         interest=payload.interest.strip(),
         status="pending",
         created_at=now,
@@ -69,6 +72,7 @@ def create_access_request(
         name=model.name,
         email=model.email,
         organization=model.organization,
+        phone=model.phone,
         interest=model.interest,
         status=model.status,
         created_at=model.created_at,

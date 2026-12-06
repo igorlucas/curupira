@@ -69,6 +69,7 @@ export function submitAccessRequest(payload: {
   name: string;
   email: string;
   organization?: string;
+  phone?: string;
   interest: string;
 }): Promise<{ id: string; status: string }> {
   return requestJson("/api/v1/access-requests", {

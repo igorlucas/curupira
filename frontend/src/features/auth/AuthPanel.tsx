@@ -11,6 +11,7 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [organization, setOrganization] = useState("");
+  const [phone, setPhone] = useState("");
   const [interest, setInterest] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [requestSent, setRequestSent] = useState(false);
@@ -26,11 +27,13 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
           name,
           email,
           organization: organization.trim() || undefined,
+          phone: phone.trim() || undefined,
           interest,
         });
         setRequestSent(true);
         setName("");
         setOrganization("");
+        setPhone("");
         setInterest("");
         return;
       }
@@ -123,14 +126,27 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
             <>
               <div>
                 <label className="block text-xs font-medium text-slate-300 mb-1">
-                  Empresa / Telefone (opcional)
+                  Empresa (opcional)
                 </label>
                 <input
                   type="text"
                   maxLength={180}
                   value={organization}
                   onChange={(e) => setOrganization(e.target.value)}
-                  placeholder="Ex.: Fazenda Cassol • (69) 99999-9999"
+                  placeholder="Ex.: Fazenda Cassol"
+                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-emerald-500 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-300 mb-1">
+                  Telefone / WhatsApp (opcional)
+                </label>
+                <input
+                  type="tel"
+                  maxLength={40}
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="Ex.: (69) 99999-9999"
                   className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-emerald-500 focus:outline-none"
                 />
               </div>
