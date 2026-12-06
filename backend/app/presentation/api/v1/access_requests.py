@@ -2,8 +2,9 @@ from datetime import UTC, datetime
 from typing import Annotated
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, EmailStr, Field, field_validator
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.infrastructure.database.models import AccessRequestModel
@@ -54,11 +55,24 @@ def create_access_request(
     payload: AccessRequestCreate,
     db: Annotated[Session, Depends(get_db_session)],
 ) -> AccessRequestResponse:
+    normalized_email = payload.email.lower()
+    existing = db.execute(
+        select(AccessRequestModel).where(
+            AccessRequestModel.email == normalized_email,
+            AccessRequestModel.status == "pending",
+        )
+    ).scalar_one_or_none()
+    if existing is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Já existe uma solicitação de acesso pendente para este e-mail.",
+        )
+
     now = datetime.now(UTC)
     model = AccessRequestModel(
         id=uuid4(),
         name=payload.name.strip(),
-        email=payload.email.lower(),
+        email=normalized_email,
         organization=payload.organization.strip() if payload.organization else None,
         phone=payload.phone.strip() if payload.phone else None,
         interest=payload.interest.strip(),
