@@ -1,11 +1,37 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import { vi } from "vitest";
 import { App } from "./App";
-import * as healthService from "./services/healthService";
+import * as apiClient from "./services/apiClient";
+
+vi.mock("leaflet", () => {
+  const noop = () => ({
+    addTo: noop,
+    clearLayers: noop,
+    bindPopup: noop,
+    getBounds: () => ({ isValid: () => false }),
+  });
+  return {
+    default: {
+      map: () => ({ setView: () => ({}), on: noop, off: noop, remove: noop, fitBounds: noop }),
+      tileLayer: noop,
+      control: { layers: noop },
+      layerGroup: noop,
+      latLngBounds: () => ({ extend: noop, isValid: () => false }),
+      geoJSON: noop,
+      circleMarker: noop,
+      polygon: noop,
+      polyline: noop,
+    },
+  };
+});
 
 describe("App", () => {
-  it("exibe título e status operacional quando a API responde", async () => {
-    vi.spyOn(healthService, "fetchApiHealth").mockResolvedValue({
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it("exibe tela de login quando usuário não está autenticado", async () => {
+    vi.spyOn(apiClient, "fetchApiHealth").mockResolvedValue({
       status: "ok",
       service: "curupira-api",
       environment: "test",
@@ -15,10 +41,28 @@ describe("App", () => {
 
     render(<App />);
 
-    expect(screen.getByText("Projeto Curupira")).toBeInTheDocument();
+    expect(screen.getByText("Acessar Plataforma")).toBeInTheDocument();
     await waitFor(() => {
-      expect(screen.getByText("OK")).toBeInTheDocument();
-      expect(screen.getByText("Conectado (PostGIS ativo)")).toBeInTheDocument();
+      expect(screen.getByText(/API OK/)).toBeInTheDocument();
+    });
+  });
+
+  it("exibe workspace de propriedades quando autenticado", async () => {
+    localStorage.setItem("curupira_access_token", "fake-jwt-token");
+    vi.spyOn(apiClient, "fetchApiHealth").mockResolvedValue({
+      status: "ok",
+      service: "curupira-api",
+      environment: "test",
+      database: { connected: true, postgis_enabled: true, detail: null },
+      checked_at: "2026-12-06T00:00:00Z",
+    });
+    vi.spyOn(apiClient, "listProperties").mockResolvedValue([]);
+
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Editor de Talhões")).toBeInTheDocument();
+      expect(screen.getByText("Propriedades")).toBeInTheDocument();
     });
   });
 });

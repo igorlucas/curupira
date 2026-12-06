@@ -1,0 +1,298 @@
+import L from "leaflet";
+import { type ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
+import { ApiError, createDrawnPlot, importPlotsFile } from "../../services/apiClient";
+import type { Plot, Property } from "../../types/api";
+import {
+  calculatePolygonAreaHa,
+  type LatLngPoint,
+  toClosedGeoJsonPolygon,
+} from "../../utils/geo";
+
+interface PlotMapEditorProps {
+  token: string;
+  property: Property;
+  plots: Plot[];
+  onPlotsUpdated: () => void;
+  onUnauthorized: () => void;
+}
+
+export function PlotMapEditor({
+  token,
+  property,
+  plots,
+  onPlotsUpdated,
+  onUnauthorized,
+}: PlotMapEditorProps) {
+  const mapContainerRef = useRef<HTMLDivElement | null>(null);
+  const mapRef = useRef<L.Map | null>(null);
+  const savedLayerRef = useRef<L.LayerGroup | null>(null);
+  const draftLayerRef = useRef<L.LayerGroup | null>(null);
+
+  const [isDrawing, setIsDrawing] = useState(false);
+  const [draftPoints, setDraftPoints] = useState<LatLngPoint[]>([]);
+  const [plotName, setPlotName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+
+  const draftAreaHa = useMemo(() => calculatePolygonAreaHa(draftPoints), [draftPoints]);
+
+  // Inicializa mapa Leaflet uma única vez
+  useEffect(() => {
+    if (!mapContainerRef.current || mapRef.current) return;
+
+    const initialCenter: [number, number] =
+      property.latitude != null && property.longitude != null
+        ? [property.latitude, property.longitude]
+        : [-12.795, -60.145];
+
+    const map = L.map(mapContainerRef.current).setView(initialCenter, 13);
+
+    const satellite = L.tileLayer(
+      "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+      { attribution: "Esri World Imagery" },
+    );
+    const osm = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: "OpenStreetMap",
+    });
+
+    satellite.addTo(map);
+    L.control.layers({ Satélite: satellite, Mapa: osm }).addTo(map);
+
+    savedLayerRef.current = L.layerGroup().addTo(map);
+    draftLayerRef.current = L.layerGroup().addTo(map);
+    mapRef.current = map;
+
+    return () => {
+      map.remove();
+      mapRef.current = null;
+    };
+  }, [property.latitude, property.longitude]);
+
+  // Clique no mapa para adicionar vértices quando em modo desenho
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    const handleClick = (e: L.LeafletMouseEvent) => {
+      if (!isDrawing) return;
+      setDraftPoints((prev) => [...prev, { lat: e.latlng.lat, lng: e.latlng.lng }]);
+    };
+
+    map.on("click", handleClick);
+    return () => {
+      map.off("click", handleClick);
+    };
+  }, [isDrawing]);
+
+  // Renderiza talhões salvos
+  useEffect(() => {
+    const layer = savedLayerRef.current;
+    const map = mapRef.current;
+    if (!layer || !map) return;
+
+    layer.clearLayers();
+    if (plots.length === 0) return;
+
+    const bounds = L.latLngBounds([]);
+    for (const plot of plots) {
+      const popupEl = document.createElement("div");
+      const titleEl = document.createElement("strong");
+      titleEl.textContent = plot.name;
+      popupEl.appendChild(titleEl);
+      popupEl.appendChild(document.createElement("br"));
+      popupEl.appendChild(document.createTextNode(`Área: ${plot.area_ha.toFixed(2)} ha`));
+      popupEl.appendChild(document.createElement("br"));
+      popupEl.appendChild(document.createTextNode(`Origem: ${plot.input_source}`));
+
+      const geo = L.geoJSON(plot.geometry, {
+        style: {
+          color: "#10b981",
+          weight: 2,
+          fillColor: "#10b981",
+          fillOpacity: 0.25,
+        },
+      }).bindPopup(popupEl);
+      geo.addTo(layer);
+      bounds.extend(geo.getBounds());
+    }
+    if (bounds.isValid()) {
+      map.fitBounds(bounds, { padding: [30, 30] });
+    }
+  }, [plots]);
+
+  // Renderiza rascunho de polígono desenhado
+  useEffect(() => {
+    const layer = draftLayerRef.current;
+    if (!layer) return;
+    layer.clearLayers();
+
+    for (const pt of draftPoints) {
+      L.circleMarker([pt.lat, pt.lng], {
+        radius: 5,
+        color: "#f59e0b",
+        fillColor: "#fbbf24",
+        fillOpacity: 1,
+      }).addTo(layer);
+    }
+
+    if (draftPoints.length >= 2) {
+      const latLngs = draftPoints.map((p) => [p.lat, p.lng] as [number, number]);
+      if (draftPoints.length >= 3) {
+        L.polygon(latLngs, {
+          color: "#f59e0b",
+          weight: 2,
+          dashArray: "6 4",
+          fillOpacity: 0.2,
+        }).addTo(layer);
+      } else {
+        L.polyline(latLngs, { color: "#f59e0b", weight: 2, dashArray: "6 4" }).addTo(layer);
+      }
+    }
+  }, [draftPoints]);
+
+  async function handleSaveDrawn() {
+    if (draftPoints.length < 3 || !plotName.trim()) return;
+    setBusy(true);
+    setFeedback(null);
+    try {
+      await createDrawnPlot(token, property.id, {
+        name: plotName.trim(),
+        geometry: toClosedGeoJsonPolygon(draftPoints),
+      });
+      setDraftPoints([]);
+      setPlotName("");
+      setIsDrawing(false);
+      setFeedback({ type: "ok", text: "Talhão desenhado salvo com sucesso." });
+      onPlotsUpdated();
+    } catch (err: unknown) {
+      if (err instanceof ApiError && err.status === 401) {
+        onUnauthorized();
+        return;
+      }
+      setFeedback({
+        type: "err",
+        text: err instanceof Error ? err.message : "Erro ao salvar talhão.",
+      });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleFileUpload(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setBusy(true);
+    setFeedback(null);
+    try {
+      const imported = await importPlotsFile(token, property.id, file);
+      setFeedback({
+        type: "ok",
+        text: `${imported.length} talhão(ões) importado(s) com sucesso.`,
+      });
+      onPlotsUpdated();
+    } catch (err: unknown) {
+      if (err instanceof ApiError && err.status === 401) {
+        onUnauthorized();
+        return;
+      }
+      setFeedback({
+        type: "err",
+        text: err instanceof Error ? err.message : "Erro ao importar arquivo.",
+      });
+    } finally {
+      e.target.value = "";
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="flex-1 rounded-2xl border border-slate-800 bg-slate-900/90 p-5 flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-bold text-white">{property.name}</h2>
+          <p className="text-xs text-slate-400">
+            Talhões cadastrados: <strong>{plots.length}</strong>
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setIsDrawing((prev) => !prev);
+              setDraftPoints([]);
+              setFeedback(null);
+            }}
+            className={`rounded-lg px-3 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+              isDrawing
+                ? "bg-amber-500 text-slate-950"
+                : "border border-slate-700 bg-slate-950 text-slate-200 hover:border-emerald-500"
+            }`}
+          >
+            {isDrawing ? "Cancelar Desenho" : "Desenhar Talhão"}
+          </button>
+
+          <label className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-500 cursor-pointer">
+            Importar GeoJSON / KML / SHP
+            <input
+              type="file"
+              accept=".geojson,.json,.kml,.zip"
+              onChange={handleFileUpload}
+              disabled={busy}
+              className="hidden"
+            />
+          </label>
+        </div>
+      </div>
+
+      {isDrawing && (
+        <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 flex flex-wrap items-center gap-3 text-xs">
+          <span className="text-amber-200">
+            Clique no mapa para marcar vértices ({draftPoints.length} pontos •{" "}
+            <strong>{draftAreaHa.toFixed(2)} ha</strong> estimados)
+          </span>
+          <input
+            type="text"
+            value={plotName}
+            onChange={(e) => setPlotName(e.target.value)}
+            placeholder="Nome do talhão (ex.: Talhão 7)"
+            className="rounded-md border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-white focus:border-amber-400 focus:outline-none"
+          />
+          <button
+            type="button"
+            onClick={() => setDraftPoints((prev) => prev.slice(0, -1))}
+            disabled={draftPoints.length === 0}
+            className="rounded-md border border-slate-700 px-2.5 py-1.5 text-slate-200 disabled:opacity-40 cursor-pointer"
+          >
+            Desfazer Ponto
+          </button>
+          <button
+            type="button"
+            onClick={handleSaveDrawn}
+            disabled={busy || draftPoints.length < 3 || !plotName.trim()}
+            className="rounded-md bg-amber-500 px-3 py-1.5 font-semibold text-slate-950 disabled:opacity-40 cursor-pointer"
+          >
+            Salvar Talhão
+          </button>
+        </div>
+      )}
+
+      {feedback && (
+        <p
+          className={`rounded-lg border px-3 py-2 text-xs ${
+            feedback.type === "ok"
+              ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
+              : "border-rose-500/40 bg-rose-500/10 text-rose-300"
+          }`}
+        >
+          {feedback.text}
+        </p>
+      )}
+
+      <div
+        ref={mapContainerRef}
+        className="h-[440px] w-full rounded-xl border border-slate-800 overflow-hidden z-0"
+      />
+    </section>
+  );
+}

@@ -1,69 +1,182 @@
-import { useEffect, useState } from "react";
-import { fetchApiHealth } from "./services/healthService";
-import type { HealthResponse } from "./types/health";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AuthPanel } from "./features/auth/AuthPanel";
+import { PlotMapEditor } from "./features/map/PlotMapEditor";
+import { PropertiesSidebar } from "./features/properties/PropertiesSidebar";
+import { ApiError, fetchApiHealth, listPlots, listProperties } from "./services/apiClient";
+import type { HealthResponse, Plot, Property } from "./types/api";
+
+const TOKEN_STORAGE_KEY = "curupira_access_token";
 
 export function App() {
+  const [token, setToken] = useState<string | null>(() =>
+    localStorage.getItem(TOKEN_STORAGE_KEY),
+  );
   const [health, setHealth] = useState<HealthResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [properties, setProperties] = useState<Property[]>([]);
+  const [selectedPropertyId, setSelectedPropertyId] = useState<string | null>(null);
+  const [plots, setPlots] = useState<Plot[]>([]);
+  const tokenRef = useRef<string | null>(token);
+  tokenRef.current = token;
+  const selectedPropertyIdRef = useRef<string | null>(null);
+  selectedPropertyIdRef.current = selectedPropertyId;
+  const plotsRequestSeqRef = useRef(0);
 
   useEffect(() => {
     const controller = new AbortController();
     fetchApiHealth(controller.signal)
-      .then((data) => {
-        setHealth(data);
-        setError(null);
-      })
-      .catch((err: unknown) => {
-        if (err instanceof DOMException && err.name === "AbortError") {
-          return;
-        }
-        setError(err instanceof Error ? err.message : "Erro ao conectar à API");
-      });
-
+      .then(setHealth)
+      .catch(() => setHealth(null));
     return () => controller.abort();
   }, []);
 
-  return (
-    <main className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-6">
-      <section className="max-w-2xl w-full rounded-2xl border border-emerald-800/60 bg-slate-900/90 p-8 shadow-xl">
-        <span className="inline-flex items-center rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-300 ring-1 ring-emerald-500/30">
-          MVP Silvicultura • Sentinel-2 + IA
-        </span>
-        <h1 className="mt-4 text-3xl font-bold tracking-tight text-white">
-          Projeto Curupira
-        </h1>
-        <p className="mt-2 text-slate-300">
-          Plataforma open source de monitoramento florestal para detecção de queda de vigor,
-          risco de incêndio e geração executiva de relatórios.
-        </p>
+  const loadProperties = useCallback(async (authToken: string) => {
+    const list = await listProperties(authToken);
+    if (tokenRef.current !== authToken) return;
+    setProperties((prev) => {
+      const serverIds = new Set(list.map((p) => p.id));
+      const localOnly = prev.filter((p) => !serverIds.has(p.id));
+      return [...localOnly, ...list];
+    });
+    setSelectedPropertyId((prev) => prev ?? list[0]?.id ?? null);
+  }, []);
 
-        <div className="mt-6 rounded-xl border border-slate-800 bg-slate-950/70 p-4">
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-400">
-            Status da Infraestrutura
-          </h2>
-          {health ? (
-            <dl className="mt-3 grid grid-cols-2 gap-3 text-sm">
-              <div>
-                <dt className="text-slate-400">API</dt>
-                <dd className="font-semibold text-emerald-400">{health.status.toUpperCase()}</dd>
-              </div>
-              <div>
-                <dt className="text-slate-400">PostgreSQL / PostGIS</dt>
-                <dd className="font-semibold text-slate-100">
-                  {health.database.connected && health.database.postgis_enabled
-                    ? "Conectado (PostGIS ativo)"
-                    : "Aguardando banco"}
-                </dd>
-              </div>
-            </dl>
-          ) : error ? (
-            <p className="mt-2 text-sm text-amber-300">API offline no momento ({error})</p>
-          ) : (
-            <p className="mt-2 text-sm text-slate-400">Verificando conexão com a API...</p>
-          )}
+  const loadPlots = useCallback(
+    async (authToken: string, propertyId: string, signal?: AbortSignal) => {
+      const reqId = ++plotsRequestSeqRef.current;
+      const list = await listPlots(authToken, propertyId, signal);
+      if (
+        tokenRef.current === authToken &&
+        selectedPropertyIdRef.current === propertyId &&
+        plotsRequestSeqRef.current === reqId
+      ) {
+        setPlots(list);
+      }
+    },
+    [],
+  );
+
+  const handleLogout = useCallback(() => {
+    localStorage.removeItem(TOKEN_STORAGE_KEY);
+    setToken(null);
+    setProperties([]);
+    setSelectedPropertyId(null);
+    setPlots([]);
+  }, []);
+
+  useEffect(() => {
+    if (!token) return;
+    let active = true;
+    loadProperties(token).catch((err: unknown) => {
+      if (!active) return;
+      if (err instanceof ApiError && err.status === 401) {
+        handleLogout();
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [token, loadProperties, handleLogout]);
+
+  useEffect(() => {
+    if (!token || !selectedPropertyId) {
+      setPlots([]);
+      return;
+    }
+    const controller = new AbortController();
+    loadPlots(token, selectedPropertyId, controller.signal).catch((err: unknown) => {
+      if (err instanceof DOMException && err.name === "AbortError") return;
+      if (err instanceof ApiError && err.status === 401) {
+        handleLogout();
+        return;
+      }
+      setPlots([]);
+    });
+    return () => controller.abort();
+  }, [token, selectedPropertyId, loadPlots, handleLogout]);
+
+  function handleAuthenticated(newToken: string) {
+    localStorage.setItem(TOKEN_STORAGE_KEY, newToken);
+    setToken(newToken);
+  }
+
+  const selectedProperty =
+    properties.find((prop) => prop.id === selectedPropertyId) ?? null;
+
+  if (!token) {
+    return (
+      <main className="min-h-screen bg-slate-950 text-slate-100 flex flex-col items-center justify-center p-6 gap-4">
+        <AuthPanel onAuthenticated={handleAuthenticated} />
+        {health && (
+          <p className="text-xs text-slate-500">
+            API {health.status.toUpperCase()} • PostGIS{" "}
+            {health.database.connected && health.database.postgis_enabled ? "Ativo" : "Inativo"}
+          </p>
+        )}
+      </main>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
+      <header className="border-b border-slate-800 bg-slate-900/80 px-6 py-3 flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <span className="text-lg font-bold text-white">Curupira</span>
+          <span className="rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-xs text-emerald-300 ring-1 ring-emerald-500/30">
+            Editor de Talhões
+          </span>
         </div>
-      </section>
-    </main>
+        <div className="flex items-center gap-4 text-xs">
+          {health && (
+            <span className="text-slate-400">
+              API: <strong className="text-emerald-400">{health.status.toUpperCase()}</strong>
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="rounded-lg border border-slate-700 px-3 py-1.5 text-slate-200 hover:border-rose-500 hover:text-rose-300 cursor-pointer"
+          >
+            Sair
+          </button>
+        </div>
+      </header>
+
+      <main className="flex-1 p-6 max-w-7xl w-full mx-auto flex flex-col lg:flex-row gap-6">
+        <PropertiesSidebar
+          token={token}
+          properties={properties}
+          selectedPropertyId={selectedPropertyId}
+          onSelect={setSelectedPropertyId}
+          onUnauthorized={handleLogout}
+          onCreated={(created, requestToken) => {
+            if (tokenRef.current !== requestToken) return;
+            setProperties((prev) => [created, ...prev]);
+            setSelectedPropertyId(created.id);
+          }}
+        />
+
+        {selectedProperty ? (
+          <PlotMapEditor
+            key={selectedProperty.id}
+            token={token}
+            property={selectedProperty}
+            plots={plots}
+            onUnauthorized={handleLogout}
+            onPlotsUpdated={() => {
+              loadPlots(token, selectedProperty.id).catch((err: unknown) => {
+                if (err instanceof ApiError && err.status === 401) {
+                  handleLogout();
+                }
+              });
+            }}
+          />
+        ) : (
+          <section className="flex-1 rounded-2xl border border-dashed border-slate-800 bg-slate-900/40 p-10 flex items-center justify-center text-sm text-slate-400">
+            Cadastre ou selecione uma fazenda ao lado para desenhar ou importar talhões no mapa.
+          </section>
+        )}
+      </main>
+    </div>
   );
 }
 
