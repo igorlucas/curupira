@@ -1,0 +1,130 @@
+import json
+from uuid import UUID
+
+from fastapi.testclient import TestClient
+
+from app.domain.plot import Plot
+from app.domain.user import AuditLogEntry
+from app.main import create_app
+from app.presentation.api.v1.dependencies import (
+    get_audit_repo,
+    get_plot_repo,
+    get_property_repo,
+    get_user_repo,
+)
+from tests.integration.test_auth_privacy_endpoints import FakeAuditRepo, FakeUserRepo
+from tests.unit.test_properties_use_cases import InMemoryPropertyRepo
+
+
+class InMemoryPlotRepo:
+    def __init__(self) -> None:
+        self._plots: list[Plot] = []
+
+    def create_many(
+        self, plots: list[Plot], audit_entry: AuditLogEntry | None = None
+    ) -> list[Plot]:
+        self._plots.extend(plots)
+        return plots
+
+    def list_by_property(self, property_id: UUID) -> list[Plot]:
+        return [p for p in self._plots if p.property_id == property_id]
+
+
+def _build_client() -> TestClient:
+    app = create_app()
+    user_repo = FakeUserRepo()
+    audit_repo = FakeAuditRepo()
+    prop_repo = InMemoryPropertyRepo()
+    plot_repo = InMemoryPlotRepo()
+    app.dependency_overrides[get_user_repo] = lambda: user_repo
+    app.dependency_overrides[get_audit_repo] = lambda: audit_repo
+    app.dependency_overrides[get_property_repo] = lambda: prop_repo
+    app.dependency_overrides[get_plot_repo] = lambda: plot_repo
+    return TestClient(app)
+
+
+def _setup_owner_and_property(client: TestClient) -> tuple[dict[str, str], str]:
+    client.post(
+        "/api/v1/auth/register",
+        json={
+            "name": "Produtor",
+            "email": "geo@fazenda.com",
+            "password": "Password123",
+            "lgpd_consent": True,
+        },
+    )
+    token = client.post(
+        "/api/v1/auth/login",
+        json={"email": "geo@fazenda.com", "password": "Password123"},
+    ).json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+    prop_id = client.post(
+        "/api/v1/properties",
+        headers=headers,
+        json={"name": "Fazenda Cassol"},
+    ).json()["id"]
+    return headers, prop_id
+
+
+def test_import_geojson_and_draw_plot_endpoints() -> None:
+    client = _build_client()
+    headers, prop_id = _setup_owner_and_property(client)
+
+    geojson = json.dumps(
+        {
+            "type": "FeatureCollection",
+            "features": [
+                {
+                    "type": "Feature",
+                    "properties": {"name": "Talhão 1"},
+                    "geometry": {
+                        "type": "Polygon",
+                        "coordinates": [
+                            [
+                                [-60.15, -12.80],
+                                [-60.14, -12.80],
+                                [-60.14, -12.79],
+                                [-60.15, -12.79],
+                                [-60.15, -12.80],
+                            ]
+                        ],
+                    },
+                }
+            ],
+        }
+    ).encode("utf-8")
+
+    r_import = client.post(
+        f"/api/v1/properties/{prop_id}/plots/import",
+        headers=headers,
+        files={"file": ("talhoes.geojson", geojson, "application/geo+json")},
+    )
+    assert r_import.status_code == 201
+    assert r_import.json()[0]["name"] == "Talhão 1"
+    assert r_import.json()[0]["input_source"] == "import"
+
+    r_draw = client.post(
+        f"/api/v1/properties/{prop_id}/plots",
+        headers=headers,
+        json={
+            "name": "Talhão Desenhado",
+            "geometry": {
+                "type": "Polygon",
+                "coordinates": [
+                    [
+                        [-60.16, -12.80],
+                        [-60.15, -12.80],
+                        [-60.15, -12.79],
+                        [-60.16, -12.79],
+                        [-60.16, -12.80],
+                    ]
+                ],
+            },
+        },
+    )
+    assert r_draw.status_code == 201
+    assert r_draw.json()["input_source"] == "draw"
+
+    r_list = client.get(f"/api/v1/properties/{prop_id}/plots", headers=headers)
+    assert r_list.status_code == 200
+    assert len(r_list.json()) == 2

@@ -14,13 +14,16 @@ from app.application.ports.auth_ports import (
     TokenServicePort,
     UserRepositoryPort,
 )
+from app.application.ports.plot_port import PlotParserFactoryPort, PlotRepositoryPort
 from app.application.ports.property_port import PropertyRepositoryPort
 from app.infrastructure.config.settings import Settings, get_settings
+from app.infrastructure.database.plot_repository import PostgresPlotRepository
 from app.infrastructure.database.property_repository import PostgresPropertyRepository
 from app.infrastructure.database.user_repository import (
     PostgresAuditLogRepository,
     PostgresUserRepository,
 )
+from app.infrastructure.geo.plot_parsers import PlotParserFactory
 from app.infrastructure.security.argon2_hasher import Argon2PasswordHasher
 from app.infrastructure.security.jwt_service import JWTTokenService
 
@@ -56,6 +59,14 @@ def get_property_repo(
     session: Annotated[Session, Depends(get_db_session)],
 ) -> PropertyRepositoryPort:
     return PostgresPropertyRepository(session)
+
+
+def get_plot_repo(session: Annotated[Session, Depends(get_db_session)]) -> PlotRepositoryPort:
+    return PostgresPlotRepository(session)
+
+
+def get_plot_parser_factory() -> PlotParserFactoryPort:
+    return PlotParserFactory()
 
 
 def get_password_hasher() -> PasswordHasherPort:

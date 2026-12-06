@@ -60,3 +60,25 @@ class PropertyModel(Base):
         nullable=True,
     )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class PlotModel(Base):
+    """Tabela de talhões florestais com geometria poligonal PostGIS."""
+
+    __tablename__ = "plots"
+
+    id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True)
+    property_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("properties.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    name: Mapped[str] = mapped_column(String(180), nullable=False)
+    polygon_geom: Mapped[object] = mapped_column(
+        Geometry(geometry_type="GEOMETRY", srid=4326),
+        nullable=False,
+    )
+    area_ha: Mapped[float] = mapped_column(Float, nullable=False)
+    input_source: Mapped[str] = mapped_column(String(20), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
