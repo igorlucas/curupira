@@ -5,6 +5,66 @@ interface HomePageProps {
   onEnter: () => void;
 }
 
+type MilestoneStatus = "Em andamento" | "Concluído" | "Próximo" | "Planejado";
+
+const MILESTONES: {
+  id: string;
+  title: string;
+  description: string;
+  status: MilestoneStatus;
+}[] = [
+  {
+    id: "Marco 1",
+    title: "Base & Cadastro Geoespacial",
+    description:
+      "Conta/privacidade, propriedades com perímetro, desenho e importação de talhões.",
+    status: "Concluído",
+  },
+  {
+    id: "Marco 2",
+    title: "Satélite Sentinel-2",
+    description: "Catálogo STAC Copernicus, recorte por talhão e máscara de nuvens.",
+    status: "Próximo",
+  },
+  {
+    id: "Marco 3",
+    title: "Indicadores & Alertas",
+    description: "NDVI/NDMI, risco de incêndio, alertas automáticos e dashboard.",
+    status: "Planejado",
+  },
+  {
+    id: "Marco 4",
+    title: "Relatórios PDF + IA",
+    description: "Resumos executivos auditáveis com grounding e exportação em PDF.",
+    status: "Planejado",
+  },
+  {
+    id: "Marco 5",
+    title: "Piloto & Hardening",
+    description: "Validação em área real de silvicultura, segurança e deploy em produção.",
+    status: "Planejado",
+  },
+];
+
+const STATUS_STYLES: Record<MilestoneStatus, { card: string; text: string }> = {
+  "Em andamento": {
+    card: "border-amber-500/40 bg-amber-500/10",
+    text: "text-amber-300",
+  },
+  Concluído: {
+    card: "border-emerald-500/40 bg-emerald-500/10",
+    text: "text-emerald-300",
+  },
+  Próximo: {
+    card: "border-slate-800 bg-slate-900/50",
+    text: "text-sky-300",
+  },
+  Planejado: {
+    card: "border-slate-800 bg-slate-900/50",
+    text: "text-slate-400",
+  },
+};
+
 export function HomePage({ health, onEnter }: HomePageProps) {
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
@@ -75,65 +135,30 @@ export function HomePage({ health, onEnter }: HomePageProps) {
           </section>
 
           <section className="space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-300">
-                Roadmap por Marcos
-              </h2>
-              <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300">
-                Marco 1 ativo
-              </span>
-            </div>
+            <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-300">
+              Roadmap por Marcos
+            </h2>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-              <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-4 space-y-1.5">
-                <div className="flex items-center justify-between text-[11px] font-semibold text-emerald-300">
-                  <span>Marco 1</span>
-                  <span>Concluído</span>
-                </div>
-                <p className="text-xs font-medium text-white">Base & Cadastro Geoespacial</p>
-                <p className="text-[11px] text-slate-300 leading-relaxed">
-                  Conta/privacidade, propriedades com perímetro, desenho e importação de talhões.
-                </p>
-              </div>
-              <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-4 space-y-1.5">
-                <div className="flex items-center justify-between text-[11px] font-semibold text-sky-300">
-                  <span>Marco 2</span>
-                  <span>Próximo</span>
-                </div>
-                <p className="text-xs font-medium text-white">Satélite Sentinel-2</p>
-                <p className="text-[11px] text-slate-400 leading-relaxed">
-                  Catálogo STAC Copernicus, recorte por talhão e máscara de nuvens.
-                </p>
-              </div>
-              <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-4 space-y-1.5">
-                <div className="flex items-center justify-between text-[11px] font-semibold text-slate-400">
-                  <span>Marco 3</span>
-                  <span>Planejado</span>
-                </div>
-                <p className="text-xs font-medium text-white">Indicadores & Alertas</p>
-                <p className="text-[11px] text-slate-400 leading-relaxed">
-                  NDVI/NDMI, risco de incêndio, alertas automáticos e dashboard.
-                </p>
-              </div>
-              <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-4 space-y-1.5">
-                <div className="flex items-center justify-between text-[11px] font-semibold text-slate-400">
-                  <span>Marco 4</span>
-                  <span>Planejado</span>
-                </div>
-                <p className="text-xs font-medium text-white">Relatórios PDF + IA</p>
-                <p className="text-[11px] text-slate-400 leading-relaxed">
-                  Resumos executivos auditáveis com grounding e exportação em PDF.
-                </p>
-              </div>
-              <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-4 space-y-1.5">
-                <div className="flex items-center justify-between text-[11px] font-semibold text-slate-400">
-                  <span>Marco 5</span>
-                  <span>Planejado</span>
-                </div>
-                <p className="text-xs font-medium text-white">Piloto & Hardening</p>
-                <p className="text-[11px] text-slate-400 leading-relaxed">
-                  Validação em área real de silvicultura, segurança e deploy em produção.
-                </p>
-              </div>
+              {MILESTONES.map((milestone) => {
+                const style = STATUS_STYLES[milestone.status];
+                return (
+                  <div
+                    key={milestone.id}
+                    className={`rounded-xl border p-4 space-y-1.5 ${style.card}`}
+                  >
+                    <div
+                      className={`flex items-center justify-between text-[11px] font-semibold ${style.text}`}
+                    >
+                      <span>{milestone.id}</span>
+                      <span>{milestone.status}</span>
+                    </div>
+                    <p className="text-xs font-medium text-white">{milestone.title}</p>
+                    <p className="text-[11px] text-slate-300 leading-relaxed">
+                      {milestone.description}
+                    </p>
+                  </div>
+                );
+              })}
             </div>
           </section>
         </div>
