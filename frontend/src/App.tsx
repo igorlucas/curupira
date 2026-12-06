@@ -15,8 +15,11 @@ export function App() {
   const [properties, setProperties] = useState<Property[]>([]);
   const [selectedPropertyId, setSelectedPropertyId] = useState<string | null>(null);
   const [plots, setPlots] = useState<Plot[]>([]);
+  const tokenRef = useRef<string | null>(token);
+  tokenRef.current = token;
   const selectedPropertyIdRef = useRef<string | null>(null);
   selectedPropertyIdRef.current = selectedPropertyId;
+  const plotsRequestSeqRef = useRef(0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -28,6 +31,7 @@ export function App() {
 
   const loadProperties = useCallback(async (authToken: string) => {
     const list = await listProperties(authToken);
+    if (tokenRef.current !== authToken) return;
     setProperties((prev) => {
       const serverIds = new Set(list.map((p) => p.id));
       const localOnly = prev.filter((p) => !serverIds.has(p.id));
@@ -38,8 +42,13 @@ export function App() {
 
   const loadPlots = useCallback(
     async (authToken: string, propertyId: string, signal?: AbortSignal) => {
+      const reqId = ++plotsRequestSeqRef.current;
       const list = await listPlots(authToken, propertyId, signal);
-      if (selectedPropertyIdRef.current === propertyId) {
+      if (
+        tokenRef.current === authToken &&
+        selectedPropertyIdRef.current === propertyId &&
+        plotsRequestSeqRef.current === reqId
+      ) {
         setPlots(list);
       }
     },
