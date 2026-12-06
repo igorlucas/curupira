@@ -104,3 +104,28 @@ def test_parser_rejects_self_intersecting_polygon() -> None:
     parser = PlotParserFactory().get_parser("invalido.geojson")
     with pytest.raises(InvalidPlotGeometryError):
         parser.parse(payload)
+
+
+def test_parsers_reject_malformed_inputs_without_raw_exceptions() -> None:
+    factory = PlotParserFactory()
+
+    # GeoJSON com feature não-objeto
+    bad_geojson = json.dumps({"type": "FeatureCollection", "features": ["not-an-object"]}).encode()
+    with pytest.raises(InvalidPlotGeometryError):
+        factory.get_parser("bad.geojson").parse(bad_geojson)
+
+    # KML com coordenada não numérica
+    bad_kml = (
+        b'<?xml version="1.0"?><kml><Placemark><name>X</name>'
+        b"<Polygon><outerBoundaryIs><LinearRing><coordinates>abc,def,0</coordinates>"
+        b"</LinearRing></outerBoundaryIs></Polygon></Placemark></kml>"
+    )
+    with pytest.raises(InvalidPlotGeometryError):
+        factory.get_parser("bad.kml").parse(bad_kml)
+
+    # Shapefile .zip com .shp corrompido
+    zip_buf = io.BytesIO()
+    with zipfile.ZipFile(zip_buf, "w") as zf:
+        zf.writestr("corrupted.shp", b"not-a-valid-shp-binary")
+    with pytest.raises(InvalidPlotGeometryError):
+        factory.get_parser("bad.zip").parse(zip_buf.getvalue())

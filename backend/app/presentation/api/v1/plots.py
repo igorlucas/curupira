@@ -25,6 +25,7 @@ from app.presentation.api.v1.dependencies import (
 )
 
 router = APIRouter(prefix="/api/v1/properties/{property_id}/plots", tags=["Talhões"])
+MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB
 
 
 class PlotDrawRequest(BaseModel):
@@ -69,7 +70,14 @@ async def import_plots(
     parser_factory: Annotated[PlotParserFactoryPort, Depends(get_plot_parser_factory)],
     audit_repo: Annotated[AuditLogPort, Depends(get_audit_repo)],
 ) -> list[PlotResponse]:
-    content = await file.read()
+    content = bytearray()
+    while chunk := await file.read(1024 * 1024):
+        content.extend(chunk)
+        if len(content) > MAX_UPLOAD_BYTES:
+            raise HTTPException(
+                status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+                detail="Arquivo excede o limite máximo de 10 MB.",
+            )
     use_case = ImportPlotsUseCase(
         property_repo=property_repo,
         plot_repo=plot_repo,
@@ -81,7 +89,7 @@ async def import_plots(
             property_id=property_id,
             user_id=user_id,
             filename=file.filename or "",
-            content=content,
+            content=bytes(content),
         )
     except PropertyNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc

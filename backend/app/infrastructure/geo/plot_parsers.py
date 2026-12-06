@@ -83,13 +83,19 @@ class GeoJSONPlotParser:
             features = data.get("features") or []
             if not features:
                 raise InvalidPlotGeometryError("FeatureCollection não contém talhões.")
-            return [
-                validate_and_normalize_geometry(
-                    name=self._extract_name(feat.get("properties"), idx),
-                    geojson=feat.get("geometry") or {},
+            results: list[ParsedPlotGeometry] = []
+            for idx, feat in enumerate(features, start=1):
+                if not isinstance(feat, dict):
+                    raise InvalidPlotGeometryError(
+                        f"Feature na posição {idx} deve ser um objeto GeoJSON válido."
+                    )
+                results.append(
+                    validate_and_normalize_geometry(
+                        name=self._extract_name(feat.get("properties"), idx),
+                        geojson=feat.get("geometry") or {},
+                    )
                 )
-                for idx, feat in enumerate(features, start=1)
-            ]
+            return results
         if geo_type == "Feature":
             return [
                 validate_and_normalize_geometry(
@@ -141,10 +147,16 @@ class KMLPlotParser:
                 parts = token.split(",")
                 if len(parts) < 2:
                     raise InvalidPlotGeometryError(f"Coordenada KML inválida: '{token}'")
-                lon, lat = float(parts[0]), float(parts[1])
+                try:
+                    lon, lat = float(parts[0]), float(parts[1])
+                except ValueError as exc:
+                    raise InvalidPlotGeometryError(f"Coordenada KML inválida: '{token}'") from exc
                 coords.append((lon, lat))
 
-            poly = Polygon(coords)
+            try:
+                poly = Polygon(coords)
+            except Exception as exc:
+                raise InvalidPlotGeometryError(f"Polígono KML inválido: {exc}") from exc
             results.append(validate_and_normalize_geometry(name=name, geojson=mapping(poly)))
 
         return results
@@ -168,33 +180,40 @@ class ShapefileZipPlotParser:
             dbf_name = next((n for n in names if n.lower().endswith(".dbf")), None)
             prj_name = next((n for n in names if n.lower().endswith(".prj")), None)
 
-            shp_stream = io.BytesIO(zf.read(shp_name))
-            dbf_stream = io.BytesIO(zf.read(dbf_name)) if dbf_name else None
-            source_crs = zf.read(prj_name).decode("utf-8", errors="ignore") if prj_name else None
-
-            reader = shapefile.Reader(shp=shp_stream, dbf=dbf_stream)
-            if len(reader) == 0:
-                raise InvalidPlotGeometryError("Shapefile não contém registros.")
-
-            field_names = [f[0].lower() for f in reader.fields[1:]] if dbf_stream else []
-            results: list[ParsedPlotGeometry] = []
-            for idx, shape_rec in enumerate(reader.iterShapeRecords(), start=1):
-                name = f"Talhão {idx}"
-                if field_names:
-                    rec_dict = dict(zip(field_names, shape_rec.record, strict=False))
-                    for key in ("name", "nome", "talhao"):
-                        val = rec_dict.get(key)
-                        if val is not None and str(val).strip():
-                            name = str(val).strip()
-                            break
-                results.append(
-                    validate_and_normalize_geometry(
-                        name=name,
-                        geojson=shape_rec.shape.__geo_interface__,
-                        source_crs=source_crs,
-                    )
+            try:
+                shp_stream = io.BytesIO(zf.read(shp_name))
+                dbf_stream = io.BytesIO(zf.read(dbf_name)) if dbf_name else None
+                source_crs = (
+                    zf.read(prj_name).decode("utf-8", errors="ignore") if prj_name else None
                 )
-            return results
+
+                reader = shapefile.Reader(shp=shp_stream, dbf=dbf_stream)
+                if len(reader) == 0:
+                    raise InvalidPlotGeometryError("Shapefile não contém registros.")
+
+                field_names = [f[0].lower() for f in reader.fields[1:]] if dbf_stream else []
+                results: list[ParsedPlotGeometry] = []
+                for idx, shape_rec in enumerate(reader.iterShapeRecords(), start=1):
+                    name = f"Talhão {idx}"
+                    if field_names:
+                        rec_dict = dict(zip(field_names, shape_rec.record, strict=False))
+                        for key in ("name", "nome", "talhao"):
+                            val = rec_dict.get(key)
+                            if val is not None and str(val).strip():
+                                name = str(val).strip()
+                                break
+                    results.append(
+                        validate_and_normalize_geometry(
+                            name=name,
+                            geojson=shape_rec.shape.__geo_interface__,
+                            source_crs=source_crs,
+                        )
+                    )
+                return results
+            except InvalidPlotGeometryError:
+                raise
+            except Exception as exc:
+                raise InvalidPlotGeometryError(f"Shapefile inválido ou corrompido: {exc}") from exc
 
 
 class PlotParserFactory:
