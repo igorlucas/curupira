@@ -1,9 +1,10 @@
 from uuid import UUID
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.domain.user import AuditLogEntry, User
+from app.domain.user import AuditLogEntry, EmailAlreadyRegisteredError, User
 from app.infrastructure.database.models import AuditLogModel, UserModel
 
 
@@ -31,7 +32,11 @@ class PostgresUserRepository:
             created_at=user.created_at,
         )
         self._session.add(model)
-        self._session.commit()
+        try:
+            self._session.commit()
+        except IntegrityError as exc:
+            self._session.rollback()
+            raise EmailAlreadyRegisteredError("E-mail já cadastrado.") from exc
         self._session.refresh(model)
         return self._to_domain(model)
 

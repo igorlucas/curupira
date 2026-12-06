@@ -55,6 +55,11 @@ class RegisterUserUseCase:
 class LoginUserUseCase:
     """Caso de uso para autenticação via e-mail e senha emitindo JWT."""
 
+    # Hash Argon2id dummy para mitigar enumeração de contas por timing attack
+    _DUMMY_PASSWORD_HASH = (
+        "$argon2id$v=19$m=65536,t=3,p=4$c29tZXNhbHQ$RdescudvJCsgt3ub+b+dWRWJTmaaJObG"
+    )
+
     def __init__(
         self,
         user_repo: UserRepositoryPort,
@@ -70,7 +75,10 @@ class LoginUserUseCase:
     def execute(self, email: str, password: str) -> AuthToken:
         normalized_email = email.strip().lower()
         user = self._user_repo.get_by_email(normalized_email)
-        if user is None or not self._password_hasher.verify(password, user.password_hash):
+        if user is None:
+            self._password_hasher.verify(password, self._DUMMY_PASSWORD_HASH)
+            raise InvalidCredentialsError("E-mail ou senha inválidos.")
+        if not self._password_hasher.verify(password, user.password_hash):
             raise InvalidCredentialsError("E-mail ou senha inválidos.")
 
         token = self._token_service.create_access_token(user.id)

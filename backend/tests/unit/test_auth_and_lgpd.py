@@ -101,3 +101,80 @@ def test_export_and_delete_user_data_lgpd() -> None:
     DeleteUserAccountUseCase(user_repo, audit_repo).execute(user.id)
     assert user_repo.get_by_id(user.id) is None
     assert any(e.action == "ACCOUNT_DELETED" for e in audit_repo.entries)
+
+
+def test_settings_rejects_default_or_short_jwt_secret_in_production() -> None:
+    from pydantic import ValidationError
+
+    from app.infrastructure.config.settings import Settings
+
+    with pytest.raises(ValidationError):
+        Settings(app_env="production", jwt_secret_key="change-me-in-production-dev-only")
+
+    with pytest.raises(ValidationError):
+        Settings(app_env="production", jwt_secret_key="short-secret")
+
+    prod_settings = Settings(
+        app_env="production",
+        jwt_secret_key="a-very-strong-production-secret-key-with-32-plus-chars",
+    )
+    assert prod_settings.app_env == "production"
+
+
+def test_login_runs_dummy_verify_for_unknown_email() -> None:
+    class SpyHasher(Argon2PasswordHasher):
+        def __init__(self) -> None:
+            super().__init__()
+            self.verify_calls = 0
+
+        def verify(self, plain_password: str, password_hash: str) -> bool:
+            self.verify_calls += 1
+            return super().verify(plain_password, password_hash)
+
+    spy_hasher = SpyHasher()
+    login_uc = LoginUserUseCase(
+        user_repo=InMemoryUserRepo(),
+        audit_repo=InMemoryAuditRepo(),
+        password_hasher=spy_hasher,
+        token_service=JWTTokenService(secret_key="test-secret-key-with-at-least-32-chars"),
+    )
+
+    with pytest.raises(InvalidCredentialsError):
+        login_uc.execute("naoexiste@fazenda.com", "QualquerSenha123")
+
+    assert spy_hasher.verify_calls == 1
+
+
+def test_postgres_user_repository_translates_integrity_error() -> None:
+    from datetime import UTC, datetime
+
+    from sqlalchemy.exc import IntegrityError
+
+    from app.infrastructure.database.user_repository import PostgresUserRepository
+
+    class FakeSession:
+        def __init__(self) -> None:
+            self.rolled_back = False
+
+        def add(self, _obj: object) -> None:
+            pass
+
+        def commit(self) -> None:
+            raise IntegrityError("INSERT", {}, Exception("duplicate key"))
+
+        def rollback(self) -> None:
+            self.rolled_back = True
+
+    session = FakeSession()
+    repo = PostgresUserRepository(session=session)  # type: ignore[arg-type]
+    user = User(
+        name="Teste",
+        email="dup@fazenda.com",
+        password_hash="hash",
+        lgpd_consent_at=datetime.now(UTC),
+    )
+
+    with pytest.raises(EmailAlreadyRegisteredError):
+        repo.save(user)
+
+    assert session.rolled_back is True
