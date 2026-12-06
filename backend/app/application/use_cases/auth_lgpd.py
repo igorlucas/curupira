@@ -15,6 +15,7 @@ from app.domain.user import (
     InvalidCredentialsError,
     User,
     UserNotFoundError,
+    validate_user_name,
 )
 
 
@@ -162,7 +163,7 @@ class UpdateProfileUseCase:
         self._audit_repo = audit_repo
 
     def execute(self, user_id: UUID, name: str) -> User:
-        clean_name = name.strip()
+        clean_name = validate_user_name(name)
         updated = self._user_repo.update_name(user_id=user_id, name=clean_name)
         if updated is None:
             raise UserNotFoundError("Usuário não encontrado.")

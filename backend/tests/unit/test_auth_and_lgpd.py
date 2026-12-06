@@ -191,3 +191,20 @@ def test_postgres_user_repository_translates_integrity_error() -> None:
         repo.save(user)
 
     assert session.rolled_back is True
+
+
+def test_update_profile_validates_name_in_domain() -> None:
+    from app.application.use_cases.auth_lgpd import UpdateProfileUseCase
+    from app.domain.user import InvalidUserNameError
+
+    user_repo = InMemoryUserRepo()
+    audit_repo = InMemoryAuditRepo()
+    user = RegisterUserUseCase(user_repo, audit_repo, Argon2PasswordHasher()).execute(
+        "Ana", "ana@fazenda.com", "SenhaForte123", lgpd_consent=True
+    )
+    uc = UpdateProfileUseCase(user_repo, audit_repo)
+
+    with pytest.raises(InvalidUserNameError):
+        uc.execute(user.id, "   ")
+    with pytest.raises(InvalidUserNameError):
+        uc.execute(user.id, "A" * 151)

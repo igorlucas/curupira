@@ -21,6 +21,7 @@ from app.domain.user import (
     ConsentRequiredError,
     EmailAlreadyRegisteredError,
     InvalidCredentialsError,
+    InvalidUserNameError,
     UserNotFoundError,
 )
 from app.presentation.api.v1.dependencies import (
@@ -159,6 +160,10 @@ def update_me(
         user = UpdateProfileUseCase(user_repo=user_repo, audit_repo=audit_repo).execute(
             user_id=user_id, name=payload.name
         )
+    except InvalidUserNameError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc
     except UserNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     return RegisterResponse(
