@@ -1,9 +1,12 @@
+from typing import Any
 from uuid import UUID
 
 from app.application.ports.auth_ports import AuditLogPort
 from app.application.ports.property_port import PropertyRepositoryPort
 from app.domain.property import Property, PropertyNotFoundError
 from app.domain.user import AuditLogEntry
+
+UNSET: Any = object()
 
 
 class CreatePropertyUseCase:
@@ -69,10 +72,10 @@ class UpdatePropertyUseCase:
         self,
         property_id: UUID,
         user_id: UUID,
-        name: str | None = None,
-        total_area_ha: float | None = None,
-        latitude: float | None = None,
-        longitude: float | None = None,
+        name: str | Any = UNSET,
+        total_area_ha: float | Any = UNSET,
+        latitude: float | None | Any = UNSET,
+        longitude: float | None | Any = UNSET,
     ) -> Property:
         existing = self._property_repo.get_by_id_for_user(property_id=property_id, user_id=user_id)
         if existing is None:
@@ -81,10 +84,10 @@ class UpdatePropertyUseCase:
         updated = Property(
             id=existing.id,
             user_id=existing.user_id,
-            name=name if name is not None else existing.name,
-            total_area_ha=total_area_ha if total_area_ha is not None else existing.total_area_ha,
-            latitude=latitude if latitude is not None else existing.latitude,
-            longitude=longitude if longitude is not None else existing.longitude,
+            name=existing.name if name is UNSET else name,
+            total_area_ha=existing.total_area_ha if total_area_ha is UNSET else total_area_ha,
+            latitude=existing.latitude if latitude is UNSET else latitude,
+            longitude=existing.longitude if longitude is UNSET else longitude,
             created_at=existing.created_at,
         )
         saved = self._property_repo.update(updated)

@@ -4,7 +4,7 @@ from geoalchemy2.functions import ST_X, ST_Y
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.domain.property import Property
+from app.domain.property import Property, PropertyNotFoundError
 from app.infrastructure.database.models import PropertyModel
 
 
@@ -84,9 +84,14 @@ class PostgresPropertyRepository:
         )
 
     def update(self, prop: Property) -> Property:
-        model = self._session.get(PropertyModel, prop.id)
+        model = self._session.scalar(
+            select(PropertyModel).where(
+                PropertyModel.id == prop.id,
+                PropertyModel.user_id == prop.user_id,
+            )
+        )
         if model is None:
-            return prop
+            raise PropertyNotFoundError("Propriedade não encontrada.")
         model.name = prop.name
         model.total_area_ha = prop.total_area_ha
         model.centroid = (

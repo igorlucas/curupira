@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 from app.application.ports.auth_ports import AuditLogPort
 from app.application.ports.property_port import PropertyRepositoryPort
 from app.application.use_cases.properties import (
+    UNSET,
     CreatePropertyUseCase,
     DeletePropertyUseCase,
     GetPropertyUseCase,
@@ -127,14 +128,15 @@ def update_property(
     audit_repo: Annotated[AuditLogPort, Depends(get_audit_repo)],
 ) -> PropertyResponse:
     use_case = UpdatePropertyUseCase(property_repo=property_repo, audit_repo=audit_repo)
+    fields = payload.model_fields_set
     try:
         prop = use_case.execute(
             property_id=property_id,
             user_id=user_id,
-            name=payload.name,
-            total_area_ha=payload.total_area_ha,
-            latitude=payload.latitude,
-            longitude=payload.longitude,
+            name=payload.name if "name" in fields else UNSET,
+            total_area_ha=payload.total_area_ha if "total_area_ha" in fields else UNSET,
+            latitude=payload.latitude if "latitude" in fields else UNSET,
+            longitude=payload.longitude if "longitude" in fields else UNSET,
         )
     except PropertyNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc

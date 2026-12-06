@@ -68,7 +68,7 @@ def test_properties_crud_and_isolation() -> None:
     )
     assert client.delete(f"/api/v1/properties/{prop_id}", headers=headers_b).status_code == 404
 
-    # Update & Delete by owner A
+    # Update & Clear coordinates & Delete by owner A
     r_patch = client.patch(
         f"/api/v1/properties/{prop_id}",
         headers=headers_a,
@@ -76,6 +76,16 @@ def test_properties_crud_and_isolation() -> None:
     )
     assert r_patch.status_code == 200
     assert r_patch.json()["name"] == "Fazenda Cassol Norte"
+    assert r_patch.json()["latitude"] == -12.78
+
+    r_clear = client.patch(
+        f"/api/v1/properties/{prop_id}",
+        headers=headers_a,
+        json={"latitude": None, "longitude": None},
+    )
+    assert r_clear.status_code == 200
+    assert r_clear.json()["latitude"] is None
+    assert r_clear.json()["longitude"] is None
 
     assert client.delete(f"/api/v1/properties/{prop_id}", headers=headers_a).status_code == 204
     assert client.get(f"/api/v1/properties/{prop_id}", headers=headers_a).status_code == 404
