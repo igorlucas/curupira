@@ -25,7 +25,7 @@ services:
       APP_NAME: ${APP_NAME:-curupira-api}
       APP_ENV: ${APP_ENV:-development}
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-curupira}:${POSTGRES_PASSWORD:-curupira}@postgres:5432/${POSTGRES_DB:-curupira}
-      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://localhost:3000}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://localhost:3000,http://localhost:3001}
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:-change-me-in-production-dev-only}
     ports:
       - "8000:8000"
@@ -41,7 +41,7 @@ services:
         VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8000}
     container_name: curupira-frontend
     ports:
-      - "3000:80"
+      - "${FRONTEND_PORT:-3001}:80"
     depends_on:
       - backend
 
