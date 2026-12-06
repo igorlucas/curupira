@@ -66,7 +66,7 @@ export function HomePage({ health, onEnter }: HomePageProps) {
               </p>
             </div>
             <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5 space-y-2">
-              <h2 className="text-sm font-semibold text-white">Privacidade & LGPD</h2>
+              <h2 className="text-sm font-semibold text-white">Privacidade</h2>
               <p className="text-xs text-slate-400 leading-relaxed">
                 Isolamento estrito por usuário autenticado, exportação dos dados do titular e
                 exclusão completa da conta.
