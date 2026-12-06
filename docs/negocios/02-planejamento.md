@@ -72,6 +72,7 @@ Como o **Sentinel-2** é um sensor óptico (afetado por cobertura de nuvens) e a
 ### 3.2. Fora do Escopo neste Momento (Backlog Futuro)
 - Portais separados e fluxos exclusivos por tipo de usuário (ex.: portal dedicado para órgãos governamentais).
 - Parametrização avançada por espécie florestal (eucalipto, pinus, teca, restauração nativa) e inventário de campo.
+- **Expansão para Agropecuária de Alta Tecnologia:** adaptação futura do Curupira (ou módulo/projeto derivado) para atender culturas agrícolas e pecuária, aproveitando a mesma base geoespacial (propriedades, talhões, Sentinel-2 e IA) com indicadores específicos do setor agropecuário.
 - Integração com imagens de radar (Sentinel-1 SAR) para penetração total de nuvens, drones ou sensores IoT em campo.
 - Aplicativo mobile nativo com operação offline.
 - Módulos financeiros, fiscais ou ERP florestal.
