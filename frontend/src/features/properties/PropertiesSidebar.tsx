@@ -25,7 +25,6 @@ export function PropertiesSidebar({
   onUnauthorized,
 }: PropertiesSidebarProps) {
   const [name, setName] = useState("");
-  const [areaHa, setAreaHa] = useState("");
   const [boundary, setBoundary] = useState<GeoJSON.GeoJsonObject | null>(null);
   const [boundaryName, setBoundaryName] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
@@ -76,11 +75,10 @@ export function PropertiesSidebar({
     try {
       const created = await createProperty(token, {
         name,
-        total_area_ha: areaHa ? Number(areaHa) : 0,
+        total_area_ha: 0,
         boundary,
       });
       setName("");
-      setAreaHa("");
       setBoundary(null);
       setBoundaryName(null);
       onCreated(created, token);
@@ -224,15 +222,6 @@ export function PropertiesSidebar({
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder="Nome da propriedade (ex.: Fazenda Cassol)"
-          className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white focus:border-emerald-500 focus:outline-none"
-        />
-        <input
-          type="number"
-          min={0}
-          step="0.01"
-          value={areaHa}
-          onChange={(e) => setAreaHa(e.target.value)}
-          placeholder="Área declarada (ha - opcional, calculada pelo perímetro)"
           className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white focus:border-emerald-500 focus:outline-none"
         />
         <label className="block rounded-lg border border-dashed border-slate-700 bg-slate-950/60 px-3 py-2 text-xs text-slate-300 hover:border-sky-500 cursor-pointer">

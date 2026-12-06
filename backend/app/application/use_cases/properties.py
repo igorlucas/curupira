@@ -30,10 +30,21 @@ class CreatePropertyUseCase:
         longitude: float | None = None,
         boundary_geojson: dict[str, Any] | None = None,
     ) -> Property:
+        effective_area_ha = total_area_ha
+        if boundary_geojson is not None:
+            computed = _calculate_geojson_area_ha(boundary_geojson)
+            if computed is not None:
+                if total_area_ha == 0:
+                    effective_area_ha = round(computed, 2)
+                elif abs(float(total_area_ha) - computed) > 0.05:
+                    raise InvalidPropertyDataError(
+                        "Área informada não corresponde à área do perímetro definido."
+                    )
+
         prop = Property(
             user_id=user_id,
             name=name,
-            total_area_ha=total_area_ha,
+            total_area_ha=effective_area_ha,
             latitude=latitude,
             longitude=longitude,
             boundary_geojson=boundary_geojson,
