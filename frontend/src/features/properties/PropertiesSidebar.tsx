@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 import { ApiError, createProperty, deleteProperty, updateProperty } from "../../services/apiClient";
 import type { Property } from "../../types/api";
 import { type AreaUnit, formatArea } from "../../utils/geo";
@@ -36,6 +36,7 @@ export function PropertiesSidebar({
   const [savingEdit, setSavingEdit] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const deletingRef = useRef<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   async function handleBoundaryFile(e: React.ChangeEvent<HTMLInputElement>) {
@@ -214,6 +215,8 @@ export function PropertiesSidebar({
                               type="button"
                               disabled={deletingId === prop.id}
                               onClick={async () => {
+                                if (deletingRef.current === prop.id) return;
+                                deletingRef.current = prop.id;
                                 setError(null);
                                 setDeletingId(prop.id);
                                 try {
@@ -231,6 +234,7 @@ export function PropertiesSidebar({
                                       : "Erro ao excluir propriedade.",
                                   );
                                 } finally {
+                                  deletingRef.current = null;
                                   setDeletingId(null);
                                 }
                               }}
