@@ -169,6 +169,10 @@ export function App() {
             setProperties((prev) => [created, ...prev]);
             setSelectedPropertyId(created.id);
           }}
+          onUpdated={(updated, requestToken) => {
+            if (tokenRef.current !== requestToken) return;
+            setProperties((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
+          }}
         />
 
         {selectedProperty ? (
@@ -179,6 +183,10 @@ export function App() {
             plots={plots}
             areaUnit={areaUnit}
             onUnauthorized={handleLogout}
+            onPropertyUpdated={(updated, requestToken) => {
+              if (tokenRef.current !== requestToken) return;
+              setProperties((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
+            }}
             onPlotsUpdated={() => {
               loadPlots(token, selectedProperty.id).catch((err: unknown) => {
                 if (err instanceof ApiError && err.status === 401) {
