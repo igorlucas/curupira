@@ -263,6 +263,7 @@ export function PlotMapEditor({
     try {
       const updated = await updateProperty(token, property.id, {
         total_area_ha: pendingSyncAreaHa,
+        boundary: property.boundary,
       });
       setPendingSyncAreaHa(null);
       setFeedback({
