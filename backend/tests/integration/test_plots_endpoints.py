@@ -29,6 +29,27 @@ class InMemoryPlotRepo:
     def list_by_property(self, property_id: UUID) -> list[Plot]:
         return [p for p in self._plots if p.property_id == property_id]
 
+    def get_by_id_for_property(self, plot_id: UUID, property_id: UUID) -> Plot | None:
+        return next(
+            (p for p in self._plots if p.id == plot_id and p.property_id == property_id), None
+        )
+
+    def update(self, plot: Plot, audit_entry: AuditLogEntry | None = None) -> Plot:
+        for i, existing in enumerate(self._plots):
+            if existing.id == plot.id and existing.property_id == plot.property_id:
+                self._plots[i] = plot
+                return plot
+        return plot
+
+    def delete_for_property(
+        self, plot_id: UUID, property_id: UUID, audit_entry: AuditLogEntry | None = None
+    ) -> bool:
+        for i, existing in enumerate(self._plots):
+            if existing.id == plot_id and existing.property_id == property_id:
+                self._plots.pop(i)
+                return True
+        return False
+
 
 def _build_client() -> TestClient:
     app = create_app()
@@ -206,3 +227,42 @@ def test_plot_outside_property_boundary_is_rejected() -> None:
     )
     assert r_import.status_code == 422
     assert "perímetro" in r_import.json()["detail"]
+
+
+def test_update_and_delete_plot_endpoints() -> None:
+    client = _build_client()
+    headers, prop_id = _setup_owner_and_property(client)
+
+    r_create = client.post(
+        f"/api/v1/properties/{prop_id}/plots",
+        headers=headers,
+        json={
+            "name": "Talhão Original",
+            "geometry": {
+                "type": "Polygon",
+                "coordinates": [
+                    [
+                        [-60.15, -12.80],
+                        [-60.14, -12.80],
+                        [-60.14, -12.79],
+                        [-60.15, -12.79],
+                        [-60.15, -12.80],
+                    ]
+                ],
+            },
+        },
+    )
+    assert r_create.status_code == 201
+    plot_id = r_create.json()["id"]
+
+    r_patch = client.patch(
+        f"/api/v1/properties/{prop_id}/plots/{plot_id}",
+        headers=headers,
+        json={"name": "Talhão Renomeado"},
+    )
+    assert r_patch.status_code == 200
+    assert r_patch.json()["name"] == "Talhão Renomeado"
+
+    r_del = client.delete(f"/api/v1/properties/{prop_id}/plots/{plot_id}", headers=headers)
+    assert r_del.status_code == 204
+    assert client.get(f"/api/v1/properties/{prop_id}/plots", headers=headers).json() == []
