@@ -68,6 +68,7 @@ export function App() {
     setSelectedPropertyId(null);
     setPlots([]);
     setActiveView("map");
+    setShowAuth(false);
   }, []);
 
   useEffect(() => {
