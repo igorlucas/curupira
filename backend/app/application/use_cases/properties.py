@@ -30,13 +30,13 @@ class CreatePropertyUseCase:
         longitude: float | None = None,
         boundary_geojson: dict[str, Any] | None = None,
     ) -> Property:
-        effective_area_ha = total_area_ha
+        effective_area_ha = 0.0 if total_area_ha is None else total_area_ha
         if boundary_geojson is not None:
             computed = _calculate_geojson_area_ha(boundary_geojson)
             if computed is not None:
-                if total_area_ha == 0:
+                if effective_area_ha == 0:
                     effective_area_ha = round(computed, 2)
-                elif abs(float(total_area_ha) - computed) > 0.05:
+                elif abs(float(effective_area_ha) - computed) > 0.05:
                     raise InvalidPropertyDataError(
                         "Área informada não corresponde à área do perímetro definido."
                     )
