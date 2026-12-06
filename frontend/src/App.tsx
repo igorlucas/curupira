@@ -127,7 +127,7 @@ export function App() {
         <div className="flex items-center gap-3">
           <span className="text-lg font-bold text-white">Curupira</span>
           <span className="rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-xs text-emerald-300 ring-1 ring-emerald-500/30">
-            Editor de Talhões
+            Monitoramento Florestal
           </span>
         </div>
         <div className="flex items-center gap-4 text-xs">

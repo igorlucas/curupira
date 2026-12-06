@@ -61,7 +61,7 @@ describe("App", () => {
     render(<App />);
 
     await waitFor(() => {
-      expect(screen.getByText("Editor de Talhões")).toBeInTheDocument();
+      expect(screen.getByText("Monitoramento Florestal")).toBeInTheDocument();
       expect(screen.getByText("Propriedades")).toBeInTheDocument();
     });
   });
