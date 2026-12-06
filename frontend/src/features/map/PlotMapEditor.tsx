@@ -343,7 +343,11 @@ export function PlotMapEditor({
                 : "border border-slate-700 bg-slate-950 text-slate-200 hover:border-sky-500"
             }`}
           >
-            {drawMode === "boundary" ? "Cancelar Perímetro" : "Desenhar Perímetro"}
+            {drawMode === "boundary"
+              ? "Cancelar Perímetro"
+              : property.boundary
+                ? "Redesenhar Perímetro"
+                : "Desenhar Perímetro"}
           </button>
 
           <button
@@ -380,6 +384,9 @@ export function PlotMapEditor({
           <span className="text-amber-200">
             Clique no mapa para marcar vértices ({draftPoints.length} pontos •{" "}
             <strong>{formatArea(draftAreaHa, areaUnit)}</strong> estimados)
+            {drawMode === "boundary" && property.boundary
+              ? " — substituirá o perímetro atual"
+              : ""}
           </span>
           {drawMode === "plot" && (
             <input
