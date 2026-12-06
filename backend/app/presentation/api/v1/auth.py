@@ -3,7 +3,7 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, field_validator
 
 from app.application.ports.auth_ports import (
     AuditLogPort,
@@ -60,6 +60,14 @@ class TokenResponse(BaseModel):
 
 class ProfileUpdateRequest(BaseModel):
     name: str = Field(min_length=2, max_length=150)
+
+    @field_validator("name")
+    @classmethod
+    def validate_trimmed_name(cls, value: str) -> str:
+        cleaned = value.strip()
+        if len(cleaned) < 2:
+            raise ValueError("Nome deve ter ao menos 2 caracteres.")
+        return cleaned
 
 
 @router.post(

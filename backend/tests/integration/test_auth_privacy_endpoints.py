@@ -106,6 +106,14 @@ def test_full_auth_and_lgpd_lifecycle() -> None:
     assert r_patch_me.status_code == 200
     assert r_patch_me.json()["name"] == "Carlos Silva"
 
+    # Nome apenas com espaços ou < 2 chars após strip -> 422
+    assert (
+        client.patch("/api/v1/auth/me", headers=headers, json={"name": "   "}).status_code == 422
+    )
+    assert (
+        client.patch("/api/v1/auth/me", headers=headers, json={"name": " A "}).status_code == 422
+    )
+
     # Exclusão LGPD
     r_del = client.delete("/api/v1/privacy/account", headers=headers)
     assert r_del.status_code == 204
