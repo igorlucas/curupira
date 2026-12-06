@@ -1,5 +1,6 @@
 from functools import lru_cache
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -10,12 +11,29 @@ class Settings(BaseSettings):
     app_env: str = "development"
     database_url: str = "postgresql+psycopg://curupira:curupira@localhost:5432/curupira"
     cors_origins: str = "http://localhost:5173,http://localhost:3000"
+    jwt_secret_key: str = "change-me-in-production-dev-only"
+    jwt_algorithm: str = "HS256"
+    jwt_expire_minutes: int = 60
 
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
         extra="ignore",
     )
+
+    @model_validator(mode="after")
+    def validate_jwt_secret(self) -> "Settings":
+        """Impede inicialização fora de dev/test com chave JWT padrão ou curta."""
+        if self.app_env not in {"development", "test"}:
+            blocked_defaults = {
+                "change-me-in-production-dev-only",
+                "dev-only-secret-key-with-at-least-32-chars",
+            }
+            if self.jwt_secret_key in blocked_defaults or len(self.jwt_secret_key) < 32:
+                raise ValueError(
+                    "JWT_SECRET_KEY forte (>= 32 caracteres) é obrigatória fora de development."
+                )
+        return self
 
     @property
     def cors_origins_list(self) -> list[str]:
