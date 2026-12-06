@@ -172,7 +172,8 @@ export function App() {
           />
         ) : (
           <section className="flex-1 rounded-2xl border border-dashed border-slate-800 bg-slate-900/40 p-10 flex items-center justify-center text-sm text-slate-400">
-            Cadastre ou selecione uma fazenda ao lado para desenhar ou importar talhões no mapa.
+            Cadastre ou selecione uma propriedade ao lado para desenhar ou importar talhões no
+            mapa.
           </section>
         )}
       </main>

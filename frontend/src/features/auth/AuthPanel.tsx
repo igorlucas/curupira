@@ -41,7 +41,7 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
       </h1>
       <p className="mt-1 text-sm text-slate-400">
         {mode === "login"
-          ? "Entre com suas credenciais para gerenciar fazendas e talhões."
+          ? "Entre com suas credenciais para gerenciar propriedades e talhões."
           : "Cadastre-se com aceite explícito da política de privacidade (LGPD)."}
       </p>
 
@@ -75,7 +75,7 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-emerald-500 focus:outline-none"
-            placeholder="gestor@fazenda.com"
+            placeholder="gestor@propriedade.com"
           />
         </div>
 
