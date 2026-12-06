@@ -1,6 +1,11 @@
 import L from "leaflet";
 import { type ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
-import { ApiError, createDrawnPlot, importPlotsFile } from "../../services/apiClient";
+import {
+  ApiError,
+  createDrawnPlot,
+  importPlotsFile,
+  updateProperty,
+} from "../../services/apiClient";
 import type { Plot, Property } from "../../types/api";
 import {
   type AreaUnit,
@@ -16,6 +21,7 @@ interface PlotMapEditorProps {
   plots: Plot[];
   areaUnit: AreaUnit;
   onPlotsUpdated: () => void;
+  onPropertyUpdated: (prop: Property, requestToken: string) => void;
   onUnauthorized: () => void;
 }
 
@@ -25,6 +31,7 @@ export function PlotMapEditor({
   plots,
   areaUnit,
   onPlotsUpdated,
+  onPropertyUpdated,
   onUnauthorized,
 }: PlotMapEditorProps) {
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
@@ -32,7 +39,8 @@ export function PlotMapEditor({
   const savedLayerRef = useRef<L.LayerGroup | null>(null);
   const draftLayerRef = useRef<L.LayerGroup | null>(null);
 
-  const [isDrawing, setIsDrawing] = useState(false);
+  const [drawMode, setDrawMode] = useState<"none" | "plot" | "boundary">("none");
+  const isDrawing = drawMode !== "none";
   const [draftPoints, setDraftPoints] = useState<LatLngPoint[]>([]);
   const [plotName, setPlotName] = useState("");
   const [busy, setBusy] = useState(false);
@@ -180,7 +188,7 @@ export function PlotMapEditor({
       });
       setDraftPoints([]);
       setPlotName("");
-      setIsDrawing(false);
+      setDrawMode("none");
       if (saved.warnings && saved.warnings.length > 0) {
         setFeedback({
           type: "warn",
@@ -198,6 +206,33 @@ export function PlotMapEditor({
       setFeedback({
         type: "err",
         text: err instanceof Error ? err.message : "Erro ao salvar talhão.",
+      });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleSaveBoundary() {
+    if (draftPoints.length < 3) return;
+    setBusy(true);
+    setFeedback(null);
+    try {
+      const updated = await updateProperty(token, property.id, {
+        boundary: toClosedGeoJsonPolygon(draftPoints),
+      });
+      setDraftPoints([]);
+      setDrawMode("none");
+      setFeedback({ type: "ok", text: "Perímetro da propriedade salvo com sucesso." });
+      onPropertyUpdated(updated, token);
+      onPlotsUpdated();
+    } catch (err: unknown) {
+      if (err instanceof ApiError && err.status === 401) {
+        onUnauthorized();
+        return;
+      }
+      setFeedback({
+        type: "err",
+        text: err instanceof Error ? err.message : "Erro ao salvar perímetro.",
       });
     } finally {
       setBusy(false);
@@ -253,17 +288,33 @@ export function PlotMapEditor({
           <button
             type="button"
             onClick={() => {
-              setIsDrawing((prev) => !prev);
+              setDrawMode((prev) => (prev === "boundary" ? "none" : "boundary"));
               setDraftPoints([]);
               setFeedback(null);
             }}
             className={`rounded-lg px-3 py-2 text-xs font-semibold transition-colors cursor-pointer ${
-              isDrawing
+              drawMode === "boundary"
+                ? "bg-sky-500 text-slate-950"
+                : "border border-slate-700 bg-slate-950 text-slate-200 hover:border-sky-500"
+            }`}
+          >
+            {drawMode === "boundary" ? "Cancelar Perímetro" : "Desenhar Perímetro"}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setDrawMode((prev) => (prev === "plot" ? "none" : "plot"));
+              setDraftPoints([]);
+              setFeedback(null);
+            }}
+            className={`rounded-lg px-3 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+              drawMode === "plot"
                 ? "bg-amber-500 text-slate-950"
                 : "border border-slate-700 bg-slate-950 text-slate-200 hover:border-emerald-500"
             }`}
           >
-            {isDrawing ? "Cancelar Desenho" : "Desenhar Talhão"}
+            {drawMode === "plot" ? "Cancelar Desenho" : "Desenhar Talhão"}
           </button>
 
           <label className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-500 cursor-pointer">
@@ -285,13 +336,15 @@ export function PlotMapEditor({
             Clique no mapa para marcar vértices ({draftPoints.length} pontos •{" "}
             <strong>{formatArea(draftAreaHa, areaUnit)}</strong> estimados)
           </span>
-          <input
-            type="text"
-            value={plotName}
-            onChange={(e) => setPlotName(e.target.value)}
-            placeholder="Nome do talhão (ex.: Talhão 7)"
-            className="rounded-md border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-white focus:border-amber-400 focus:outline-none"
-          />
+          {drawMode === "plot" && (
+            <input
+              type="text"
+              value={plotName}
+              onChange={(e) => setPlotName(e.target.value)}
+              placeholder="Nome do talhão (ex.: Talhão 7)"
+              className="rounded-md border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-white focus:border-amber-400 focus:outline-none"
+            />
+          )}
           <button
             type="button"
             onClick={() => setDraftPoints((prev) => prev.slice(0, -1))}
@@ -300,14 +353,25 @@ export function PlotMapEditor({
           >
             Desfazer Ponto
           </button>
-          <button
-            type="button"
-            onClick={handleSaveDrawn}
-            disabled={busy || draftPoints.length < 3 || !plotName.trim()}
-            className="rounded-md bg-amber-500 px-3 py-1.5 font-semibold text-slate-950 disabled:opacity-40 cursor-pointer"
-          >
-            Salvar Talhão
-          </button>
+          {drawMode === "plot" ? (
+            <button
+              type="button"
+              onClick={handleSaveDrawn}
+              disabled={busy || draftPoints.length < 3 || !plotName.trim()}
+              className="rounded-md bg-amber-500 px-3 py-1.5 font-semibold text-slate-950 disabled:opacity-40 cursor-pointer"
+            >
+              Salvar Talhão
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={handleSaveBoundary}
+              disabled={busy || draftPoints.length < 3}
+              className="rounded-md bg-sky-500 px-3 py-1.5 font-semibold text-slate-950 disabled:opacity-40 cursor-pointer"
+            >
+              Salvar Perímetro
+            </button>
+          )}
         </div>
       )}
 

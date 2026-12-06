@@ -83,6 +83,22 @@ export function createProperty(
   );
 }
 
+export function updateProperty(
+  token: string,
+  propertyId: string,
+  payload: {
+    name?: string;
+    total_area_ha?: number;
+    boundary?: GeoJSON.GeoJsonObject | null;
+  },
+): Promise<Property> {
+  return requestJson(
+    `/api/v1/properties/${propertyId}`,
+    { method: "PATCH", body: JSON.stringify(payload) },
+    token,
+  );
+}
+
 export function listPlots(
   token: string,
   propertyId: string,

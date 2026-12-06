@@ -1,5 +1,5 @@
 import { type FormEvent, useState } from "react";
-import { ApiError, createProperty } from "../../services/apiClient";
+import { ApiError, createProperty, updateProperty } from "../../services/apiClient";
 import type { Property } from "../../types/api";
 import { type AreaUnit, formatArea } from "../../utils/geo";
 
@@ -10,6 +10,7 @@ interface PropertiesSidebarProps {
   areaUnit: AreaUnit;
   onSelect: (id: string) => void;
   onCreated: (prop: Property, requestToken: string) => void;
+  onUpdated: (prop: Property, requestToken: string) => void;
   onUnauthorized: () => void;
 }
 
@@ -20,6 +21,7 @@ export function PropertiesSidebar({
   areaUnit,
   onSelect,
   onCreated,
+  onUpdated,
   onUnauthorized,
 }: PropertiesSidebarProps) {
   const [name, setName] = useState("");
@@ -27,6 +29,10 @@ export function PropertiesSidebar({
   const [boundary, setBoundary] = useState<GeoJSON.GeoJsonObject | null>(null);
   const [boundaryName, setBoundaryName] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editAreaHa, setEditAreaHa] = useState("");
+  const [savingEdit, setSavingEdit] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function handleBoundaryFile(e: React.ChangeEvent<HTMLInputElement>) {
@@ -89,6 +95,28 @@ export function PropertiesSidebar({
     }
   }
 
+  async function handleSaveEdit(e: FormEvent, propId: string) {
+    e.preventDefault();
+    setError(null);
+    setSavingEdit(true);
+    try {
+      const updated = await updateProperty(token, propId, {
+        name: editName,
+        total_area_ha: editAreaHa ? Number(editAreaHa) : 0,
+      });
+      setEditingId(null);
+      onUpdated(updated, token);
+    } catch (err: unknown) {
+      if (err instanceof ApiError && err.status === 401) {
+        onUnauthorized();
+        return;
+      }
+      setError(err instanceof Error ? err.message : "Erro ao atualizar propriedade.");
+    } finally {
+      setSavingEdit(false);
+    }
+  }
+
   return (
     <aside className="w-full lg:w-80 shrink-0 rounded-2xl border border-slate-800 bg-slate-900/90 p-5 flex flex-col gap-5">
       <div>
@@ -101,22 +129,78 @@ export function PropertiesSidebar({
           ) : (
             properties.map((prop) => {
               const active = prop.id === selectedPropertyId;
+              const isEditing = editingId === prop.id;
               return (
-                <button
+                <div
                   key={prop.id}
-                  type="button"
-                  onClick={() => onSelect(prop.id)}
-                  className={`w-full text-left rounded-xl border px-3 py-2.5 text-sm transition-colors cursor-pointer ${
+                  className={`rounded-xl border px-3 py-2.5 text-sm transition-colors ${
                     active
                       ? "border-emerald-500 bg-emerald-500/10 text-white"
                       : "border-slate-800 bg-slate-950/60 text-slate-300 hover:border-slate-700"
                   }`}
                 >
-                  <div className="font-semibold">{prop.name}</div>
-                  <div className="text-xs text-slate-400">
-                    Área declarada: {formatArea(prop.total_area_ha, areaUnit)}
-                  </div>
-                </button>
+                  {isEditing ? (
+                    <form onSubmit={(e) => handleSaveEdit(e, prop.id)} className="space-y-2">
+                      <input
+                        type="text"
+                        required
+                        minLength={2}
+                        value={editName}
+                        onChange={(e) => setEditName(e.target.value)}
+                        className="w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-white"
+                      />
+                      <input
+                        type="number"
+                        min={0}
+                        step="0.01"
+                        value={editAreaHa}
+                        onChange={(e) => setEditAreaHa(e.target.value)}
+                        className="w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-white"
+                      />
+                      <div className="flex gap-2">
+                        <button
+                          type="submit"
+                          disabled={savingEdit}
+                          className="rounded bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white cursor-pointer"
+                        >
+                          {savingEdit ? "Salvando..." : "Salvar"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditingId(null)}
+                          className="rounded border border-slate-700 px-2.5 py-1 text-xs text-slate-300 cursor-pointer"
+                        >
+                          Cancelar
+                        </button>
+                      </div>
+                    </form>
+                  ) : (
+                    <div className="flex items-start justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() => onSelect(prop.id)}
+                        className="flex-1 text-left cursor-pointer"
+                      >
+                        <div className="font-semibold">{prop.name}</div>
+                        <div className="text-xs text-slate-400">
+                          Área declarada: {formatArea(prop.total_area_ha, areaUnit)}
+                        </div>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onSelect(prop.id);
+                          setEditingId(prop.id);
+                          setEditName(prop.name);
+                          setEditAreaHa(String(prop.total_area_ha));
+                        }}
+                        className="rounded border border-slate-700 px-2 py-0.5 text-[11px] text-slate-300 hover:border-emerald-500 cursor-pointer"
+                      >
+                        Editar
+                      </button>
+                    </div>
+                  )}
+                </div>
               );
             })
           )}
