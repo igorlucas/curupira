@@ -25,10 +25,11 @@ class Settings(BaseSettings):
     def validate_jwt_secret(self) -> "Settings":
         """Impede inicialização fora de dev/test com chave JWT padrão ou curta."""
         if self.app_env not in {"development", "test"}:
-            if (
-                self.jwt_secret_key == "change-me-in-production-dev-only"
-                or len(self.jwt_secret_key) < 32
-            ):
+            blocked_defaults = {
+                "change-me-in-production-dev-only",
+                "dev-only-secret-key-with-at-least-32-chars",
+            }
+            if self.jwt_secret_key in blocked_defaults or len(self.jwt_secret_key) < 32:
                 raise ValueError(
                     "JWT_SECRET_KEY forte (>= 32 caracteres) é obrigatória fora de development."
                 )

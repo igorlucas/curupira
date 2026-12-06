@@ -112,6 +112,12 @@ def test_settings_rejects_default_or_short_jwt_secret_in_production() -> None:
         Settings(app_env="production", jwt_secret_key="change-me-in-production-dev-only")
 
     with pytest.raises(ValidationError):
+        Settings(
+            app_env="production",
+            jwt_secret_key="dev-only-secret-key-with-at-least-32-chars",
+        )
+
+    with pytest.raises(ValidationError):
         Settings(app_env="production", jwt_secret_key="short-secret")
 
     prod_settings = Settings(

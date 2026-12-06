@@ -26,7 +26,7 @@ services:
       APP_ENV: ${APP_ENV:-development}
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-curupira}:${POSTGRES_PASSWORD:-curupira}@postgres:5432/${POSTGRES_DB:-curupira}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://localhost:3000}
-      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-dev-only-secret-key-with-at-least-32-chars}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-change-me-in-production-dev-only}
     ports:
       - "8000:8000"
     depends_on:
