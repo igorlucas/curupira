@@ -189,7 +189,7 @@ def _calculate_geojson_area_ha(geojson: dict[str, Any]) -> float | None:
         return None
     geom_type = geom.get("type")
     coords = geom.get("coordinates")
-    if not isinstance(coords, list):
+    if not isinstance(coords, (list, tuple)):
         return None
     if geom_type == "Polygon":
         return _polygon_area_m2(coords) / 10_000.0
