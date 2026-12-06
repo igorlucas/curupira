@@ -47,11 +47,10 @@ class ImportPlotsUseCase:
             )
             for item in parsed_items
         ]
-        saved = self._plot_repo.create_many(plots)
-        self._audit_repo.record(
-            AuditLogEntry(user_id=user_id, action="PLOTS_IMPORTED", resource_type="PLOT")
+        audit_entry = AuditLogEntry(
+            user_id=user_id, action="PLOTS_IMPORTED", resource_type="PLOT"
         )
-        return saved
+        return self._plot_repo.create_many(plots, audit_entry=audit_entry)
 
 
 class CreateDrawnPlotUseCase:
@@ -88,11 +87,8 @@ class CreateDrawnPlotUseCase:
             area_ha=normalized.area_ha,
             input_source="draw",
         )
-        saved = self._plot_repo.create_many([plot])[0]
-        self._audit_repo.record(
-            AuditLogEntry(user_id=user_id, action="PLOT_DRAWN", resource_type="PLOT")
-        )
-        return saved
+        audit_entry = AuditLogEntry(user_id=user_id, action="PLOT_DRAWN", resource_type="PLOT")
+        return self._plot_repo.create_many([plot], audit_entry=audit_entry)[0]
 
 
 class ListPlotsUseCase:

@@ -2,6 +2,7 @@ from typing import Protocol
 from uuid import UUID
 
 from app.domain.plot import ParsedPlotGeometry, Plot
+from app.domain.user import AuditLogEntry
 
 
 class PlotFileParserPort(Protocol):
@@ -19,6 +20,8 @@ class PlotParserFactoryPort(Protocol):
 class PlotRepositoryPort(Protocol):
     """Porta de persistência para talhões."""
 
-    def create_many(self, plots: list[Plot]) -> list[Plot]: ...
+    def create_many(
+        self, plots: list[Plot], audit_entry: AuditLogEntry | None = None
+    ) -> list[Plot]: ...
 
     def list_by_property(self, property_id: UUID) -> list[Plot]: ...

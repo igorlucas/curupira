@@ -4,6 +4,7 @@ from uuid import UUID
 from fastapi.testclient import TestClient
 
 from app.domain.plot import Plot
+from app.domain.user import AuditLogEntry
 from app.main import create_app
 from app.presentation.api.v1.dependencies import (
     get_audit_repo,
@@ -19,7 +20,9 @@ class InMemoryPlotRepo:
     def __init__(self) -> None:
         self._plots: list[Plot] = []
 
-    def create_many(self, plots: list[Plot]) -> list[Plot]:
+    def create_many(
+        self, plots: list[Plot], audit_entry: AuditLogEntry | None = None
+    ) -> list[Plot]:
         self._plots.extend(plots)
         return plots
 

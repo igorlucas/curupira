@@ -80,9 +80,11 @@ class GeoJSONPlotParser:
 
         geo_type = data.get("type")
         if geo_type == "FeatureCollection":
-            features = data.get("features") or []
-            if not features:
-                raise InvalidPlotGeometryError("FeatureCollection não contém talhões.")
+            features = data.get("features")
+            if not isinstance(features, list) or not features:
+                raise InvalidPlotGeometryError(
+                    "FeatureCollection deve conter uma lista de talhões."
+                )
             results: list[ParsedPlotGeometry] = []
             for idx, feat in enumerate(features, start=1):
                 if not isinstance(feat, dict):

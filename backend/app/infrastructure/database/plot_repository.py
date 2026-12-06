@@ -6,7 +6,8 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.domain.plot import Plot
-from app.infrastructure.database.models import PlotModel
+from app.domain.user import AuditLogEntry
+from app.infrastructure.database.models import AuditLogModel, PlotModel
 
 
 class PostgresPlotRepository:
@@ -15,7 +16,9 @@ class PostgresPlotRepository:
     def __init__(self, session: Session) -> None:
         self._session = session
 
-    def create_many(self, plots: list[Plot]) -> list[Plot]:
+    def create_many(
+        self, plots: list[Plot], audit_entry: AuditLogEntry | None = None
+    ) -> list[Plot]:
         for plot in plots:
             geom_expr = func.ST_SetSRID(
                 func.ST_GeomFromGeoJSON(json.dumps(plot.geometry_geojson)),
@@ -31,6 +34,16 @@ class PostgresPlotRepository:
                 created_at=plot.created_at,
             )
             self._session.add(model)
+        if audit_entry is not None:
+            self._session.add(
+                AuditLogModel(
+                    id=audit_entry.id,
+                    user_id=audit_entry.user_id,
+                    action=audit_entry.action,
+                    resource_type=audit_entry.resource_type,
+                    occurred_at=audit_entry.occurred_at,
+                )
+            )
         self._session.commit()
         return plots
 
