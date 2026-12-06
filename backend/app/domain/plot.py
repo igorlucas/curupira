@@ -43,5 +43,7 @@ class Plot:
         self.name = self.name.strip()
         if not self.name:
             raise InvalidPlotGeometryError("Nome do talhão é obrigatório.")
+        if len(self.name) > 180:
+            raise InvalidPlotGeometryError("Nome do talhão deve ter no máximo 180 caracteres.")
         if self.area_ha <= 0:
             raise InvalidPlotGeometryError("Área do talhão deve ser maior que zero.")

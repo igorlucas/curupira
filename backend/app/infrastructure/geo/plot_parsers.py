@@ -7,7 +7,7 @@ from typing import Any
 
 import shapefile
 from pyproj import CRS, Geod, Transformer
-from shapely.geometry import Polygon, mapping, shape
+from shapely.geometry import MultiPolygon, Polygon, mapping, shape
 from shapely.ops import transform as shapely_transform
 
 from app.application.ports.plot_port import PlotFileParserPort
@@ -136,28 +136,40 @@ class KMLPlotParser:
             name_el = next((el for el in placemark.iter() if el.tag.endswith("name")), None)
             name = name_el.text.strip() if name_el is not None and name_el.text else f"Talhão {idx}"
 
-            coord_el = next(
-                (el for el in placemark.iter() if el.tag.endswith("coordinates")), None
+            polygon_els = [el for el in placemark.iter() if el.tag.endswith("Polygon")]
+            coord_els = (
+                [
+                    next((c for c in p.iter() if c.tag.endswith("coordinates")), None)
+                    for p in polygon_els
+                ]
+                if polygon_els
+                else [next((el for el in placemark.iter() if el.tag.endswith("coordinates")), None)]
             )
-            if coord_el is None or not coord_el.text:
+            valid_coord_els = [c for c in coord_els if c is not None and c.text]
+            if not valid_coord_els:
                 raise InvalidPlotGeometryError(f"Placemark '{name}' sem coordenadas.")
 
-            coords: list[tuple[float, float]] = []
-            for token in coord_el.text.strip().split():
-                parts = token.split(",")
-                if len(parts) < 2:
-                    raise InvalidPlotGeometryError(f"Coordenada KML inválida: '{token}'")
+            polygons: list[Polygon] = []
+            for coord_el in valid_coord_els:
+                coords: list[tuple[float, float]] = []
+                for token in (coord_el.text or "").strip().split():
+                    parts = token.split(",")
+                    if len(parts) < 2:
+                        raise InvalidPlotGeometryError(f"Coordenada KML inválida: '{token}'")
+                    try:
+                        lon, lat = float(parts[0]), float(parts[1])
+                    except ValueError as exc:
+                        raise InvalidPlotGeometryError(
+                            f"Coordenada KML inválida: '{token}'"
+                        ) from exc
+                    coords.append((lon, lat))
                 try:
-                    lon, lat = float(parts[0]), float(parts[1])
-                except ValueError as exc:
-                    raise InvalidPlotGeometryError(f"Coordenada KML inválida: '{token}'") from exc
-                coords.append((lon, lat))
+                    polygons.append(Polygon(coords))
+                except Exception as exc:
+                    raise InvalidPlotGeometryError(f"Polígono KML inválido: {exc}") from exc
 
-            try:
-                poly = Polygon(coords)
-            except Exception as exc:
-                raise InvalidPlotGeometryError(f"Polígono KML inválido: {exc}") from exc
-            results.append(validate_and_normalize_geometry(name=name, geojson=mapping(poly)))
+            geom = polygons[0] if len(polygons) == 1 else MultiPolygon(polygons)
+            results.append(validate_and_normalize_geometry(name=name, geojson=mapping(geom)))
 
         return results
 
@@ -179,6 +191,17 @@ class ShapefileZipPlotParser:
 
             dbf_name = next((n for n in names if n.lower().endswith(".dbf")), None)
             prj_name = next((n for n in names if n.lower().endswith(".prj")), None)
+
+            max_uncompressed = 50 * 1024 * 1024  # 50 MB
+            total_uncompressed = 0
+            for member_name in (shp_name, dbf_name, prj_name):
+                if member_name:
+                    info = zf.getinfo(member_name)
+                    total_uncompressed += info.file_size
+                    if info.file_size > max_uncompressed or total_uncompressed > max_uncompressed:
+                        raise InvalidPlotGeometryError(
+                            "Arquivo Shapefile descompactado excede o limite de 50 MB."
+                        )
 
             try:
                 shp_stream = io.BytesIO(zf.read(shp_name))

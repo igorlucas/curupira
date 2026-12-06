@@ -129,3 +129,18 @@ def test_parsers_reject_malformed_inputs_without_raw_exceptions() -> None:
         zf.writestr("corrupted.shp", b"not-a-valid-shp-binary")
     with pytest.raises(InvalidPlotGeometryError):
         factory.get_parser("bad.zip").parse(zip_buf.getvalue())
+
+
+def test_plot_rejects_name_longer_than_180_chars() -> None:
+    from uuid import uuid4
+
+    from app.domain.plot import Plot
+
+    with pytest.raises(InvalidPlotGeometryError):
+        Plot(
+            property_id=uuid4(),
+            name="A" * 181,
+            geometry_geojson={"type": "Polygon", "coordinates": [SAMPLE_RING]},
+            area_ha=10.0,
+            input_source="import",
+        )
