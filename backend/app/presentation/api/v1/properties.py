@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
@@ -15,7 +15,9 @@ from app.application.use_cases.properties import (
     ListPropertiesUseCase,
     UpdatePropertyUseCase,
 )
+from app.domain.plot import InvalidPlotGeometryError
 from app.domain.property import InvalidPropertyDataError, Property, PropertyNotFoundError
+from app.infrastructure.geo.plot_parsers import validate_and_normalize_geometry
 from app.presentation.api.v1.dependencies import (
     get_audit_repo,
     get_current_user_id,
@@ -30,6 +32,7 @@ class PropertyCreateRequest(BaseModel):
     total_area_ha: float = Field(default=0.0, ge=0.0)
     latitude: float | None = Field(default=None, ge=-90.0, le=90.0)
     longitude: float | None = Field(default=None, ge=-180.0, le=180.0)
+    boundary: dict[str, Any] | None = None
 
 
 class PropertyUpdateRequest(BaseModel):
@@ -37,6 +40,7 @@ class PropertyUpdateRequest(BaseModel):
     total_area_ha: float | None = Field(default=None, ge=0.0)
     latitude: float | None = Field(default=None, ge=-90.0, le=90.0)
     longitude: float | None = Field(default=None, ge=-180.0, le=180.0)
+    boundary: dict[str, Any] | None = None
 
 
 class PropertyResponse(BaseModel):
@@ -45,6 +49,7 @@ class PropertyResponse(BaseModel):
     total_area_ha: float
     latitude: float | None
     longitude: float | None
+    boundary: dict[str, Any] | None = None
     created_at: datetime
 
     @classmethod
@@ -55,6 +60,7 @@ class PropertyResponse(BaseModel):
             total_area_ha=prop.total_area_ha,
             latitude=prop.latitude,
             longitude=prop.longitude,
+            boundary=prop.boundary_geojson,
             created_at=prop.created_at,
         )
 
@@ -73,14 +79,20 @@ def create_property(
 ) -> PropertyResponse:
     use_case = CreatePropertyUseCase(property_repo=property_repo, audit_repo=audit_repo)
     try:
+        normalized_boundary = (
+            validate_and_normalize_geometry(payload.name, payload.boundary).geometry_geojson
+            if payload.boundary is not None
+            else None
+        )
         prop = use_case.execute(
             user_id=user_id,
             name=payload.name,
             total_area_ha=payload.total_area_ha,
             latitude=payload.latitude,
             longitude=payload.longitude,
+            boundary_geojson=normalized_boundary,
         )
-    except InvalidPropertyDataError as exc:
+    except (InvalidPropertyDataError, InvalidPlotGeometryError) as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
         ) from exc
@@ -130,6 +142,15 @@ def update_property(
     use_case = UpdatePropertyUseCase(property_repo=property_repo, audit_repo=audit_repo)
     fields = payload.model_fields_set
     try:
+        boundary_arg: Any = UNSET
+        if "boundary" in fields:
+            boundary_arg = (
+                validate_and_normalize_geometry(
+                    payload.name or "Fazenda", payload.boundary
+                ).geometry_geojson
+                if payload.boundary is not None
+                else None
+            )
         prop = use_case.execute(
             property_id=property_id,
             user_id=user_id,
@@ -137,10 +158,11 @@ def update_property(
             total_area_ha=payload.total_area_ha if "total_area_ha" in fields else UNSET,
             latitude=payload.latitude if "latitude" in fields else UNSET,
             longitude=payload.longitude if "longitude" in fields else UNSET,
+            boundary_geojson=boundary_arg,
         )
     except PropertyNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
-    except InvalidPropertyDataError as exc:
+    except (InvalidPropertyDataError, InvalidPlotGeometryError) as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
         ) from exc

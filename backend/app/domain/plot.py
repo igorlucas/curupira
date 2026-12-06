@@ -36,6 +36,7 @@ class Plot:
     geometry_geojson: dict[str, Any]
     area_ha: float
     input_source: Literal["import", "draw"]
+    warnings: list[str] = field(default_factory=list)
     id: UUID = field(default_factory=uuid4)
     created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
 

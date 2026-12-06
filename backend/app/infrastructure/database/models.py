@@ -59,6 +59,10 @@ class PropertyModel(Base):
         Geometry(geometry_type="POINT", srid=4326),
         nullable=True,
     )
+    boundary_geom: Mapped[object | None] = mapped_column(
+        Geometry(geometry_type="GEOMETRY", srid=4326),
+        nullable=True,
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 

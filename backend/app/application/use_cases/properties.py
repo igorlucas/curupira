@@ -23,6 +23,7 @@ class CreatePropertyUseCase:
         total_area_ha: float = 0.0,
         latitude: float | None = None,
         longitude: float | None = None,
+        boundary_geojson: dict[str, Any] | None = None,
     ) -> Property:
         prop = Property(
             user_id=user_id,
@@ -30,6 +31,7 @@ class CreatePropertyUseCase:
             total_area_ha=total_area_ha,
             latitude=latitude,
             longitude=longitude,
+            boundary_geojson=boundary_geojson,
         )
         saved = self._property_repo.create(prop)
         self._audit_repo.record(
@@ -76,6 +78,7 @@ class UpdatePropertyUseCase:
         total_area_ha: float | Any = UNSET,
         latitude: float | None | Any = UNSET,
         longitude: float | None | Any = UNSET,
+        boundary_geojson: dict[str, Any] | None | Any = UNSET,
     ) -> Property:
         existing = self._property_repo.get_by_id_for_user(property_id=property_id, user_id=user_id)
         if existing is None:
@@ -88,6 +91,9 @@ class UpdatePropertyUseCase:
             total_area_ha=existing.total_area_ha if total_area_ha is UNSET else total_area_ha,
             latitude=existing.latitude if latitude is UNSET else latitude,
             longitude=existing.longitude if longitude is UNSET else longitude,
+            boundary_geojson=(
+                existing.boundary_geojson if boundary_geojson is UNSET else boundary_geojson
+            ),
             created_at=existing.created_at,
         )
         saved = self._property_repo.update(updated)

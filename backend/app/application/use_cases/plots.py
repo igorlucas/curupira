@@ -1,12 +1,38 @@
 from typing import Any
 from uuid import UUID
 
+from shapely.geometry import shape
+
 from app.application.ports.auth_ports import AuditLogPort
 from app.application.ports.plot_port import PlotParserFactoryPort, PlotRepositoryPort
 from app.application.ports.property_port import PropertyRepositoryPort
 from app.domain.plot import ParsedPlotGeometry, Plot
-from app.domain.property import PropertyNotFoundError
+from app.domain.property import Property, PropertyNotFoundError
 from app.domain.user import AuditLogEntry
+
+
+def _attach_spatial_warnings(
+    prop: Property,
+    existing_plots: list[Plot],
+    new_plots: list[Plot],
+) -> None:
+    """Adiciona avisos não-bloqueantes sobre perímetro da fazenda e área declarada."""
+    boundary_shape = shape(prop.boundary_geojson) if prop.boundary_geojson else None
+    total_plots_ha = sum(p.area_ha for p in existing_plots) + sum(p.area_ha for p in new_plots)
+    area_exceeded = prop.total_area_ha > 0 and total_plots_ha > prop.total_area_ha
+
+    for plot in new_plots:
+        warnings: list[str] = []
+        if boundary_shape is not None:
+            plot_shape = shape(plot.geometry_geojson)
+            if not boundary_shape.covers(plot_shape):
+                warnings.append("Talhão fora ou parcialmente fora do perímetro da fazenda.")
+        if area_exceeded:
+            warnings.append(
+                f"Soma dos talhões ({total_plots_ha:.2f} ha) excede a área declarada "
+                f"({prop.total_area_ha:.2f} ha)."
+            )
+        plot.warnings = warnings
 
 
 class ImportPlotsUseCase:
@@ -47,6 +73,8 @@ class ImportPlotsUseCase:
             )
             for item in parsed_items
         ]
+        existing_plots = self._plot_repo.list_by_property(property_id)
+        _attach_spatial_warnings(prop, existing_plots, plots)
         audit_entry = AuditLogEntry(
             user_id=user_id, action="PLOTS_IMPORTED", resource_type="PLOT"
         )
@@ -87,6 +115,8 @@ class CreateDrawnPlotUseCase:
             area_ha=normalized.area_ha,
             input_source="draw",
         )
+        existing_plots = self._plot_repo.list_by_property(property_id)
+        _attach_spatial_warnings(prop, existing_plots, [plot])
         audit_entry = AuditLogEntry(user_id=user_id, action="PLOT_DRAWN", resource_type="PLOT")
         return self._plot_repo.create_many([plot], audit_entry=audit_entry)[0]
 
@@ -106,4 +136,6 @@ class ListPlotsUseCase:
         prop = self._property_repo.get_by_id_for_user(property_id=property_id, user_id=user_id)
         if prop is None:
             raise PropertyNotFoundError("Propriedade não encontrada.")
-        return self._plot_repo.list_by_property(property_id)
+        plots = self._plot_repo.list_by_property(property_id)
+        _attach_spatial_warnings(prop, [], plots)
+        return plots

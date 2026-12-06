@@ -21,8 +21,44 @@ export function PropertiesSidebar({
 }: PropertiesSidebarProps) {
   const [name, setName] = useState("");
   const [areaHa, setAreaHa] = useState("");
+  const [boundary, setBoundary] = useState<GeoJSON.GeoJsonObject | null>(null);
+  const [boundaryName, setBoundaryName] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  async function handleBoundaryFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setError(null);
+    try {
+      const parsed = JSON.parse(await file.text()) as {
+        type?: string;
+        geometry?: GeoJSON.GeoJsonObject;
+        features?: Array<{ geometry?: GeoJSON.GeoJsonObject }>;
+      };
+      let geom: GeoJSON.GeoJsonObject | undefined;
+      if (parsed.type === "FeatureCollection") {
+        const features = parsed.features ?? [];
+        if (features.length !== 1) {
+          throw new Error("O arquivo de perímetro deve conter exatamente 1 polígono.");
+        }
+        geom = features[0]?.geometry;
+      } else if (parsed.type === "Feature") {
+        geom = parsed.geometry;
+      } else {
+        geom = parsed as GeoJSON.GeoJsonObject;
+      }
+      if (!geom) throw new Error("GeoJSON sem geometria válida.");
+      setBoundary(geom);
+      setBoundaryName(file.name);
+    } catch (err: unknown) {
+      setBoundary(null);
+      setBoundaryName(null);
+      setError(err instanceof Error ? err.message : "Perímetro GeoJSON inválido.");
+    } finally {
+      e.target.value = "";
+    }
+  }
 
   async function handleCreate(e: FormEvent) {
     e.preventDefault();
@@ -32,9 +68,12 @@ export function PropertiesSidebar({
       const created = await createProperty(token, {
         name,
         total_area_ha: areaHa ? Number(areaHa) : 0,
+        boundary,
       });
       setName("");
       setAreaHa("");
+      setBoundary(null);
+      setBoundaryName(null);
       onCreated(created, token);
     } catch (err: unknown) {
       if (err instanceof ApiError && err.status === 401) {
@@ -103,6 +142,15 @@ export function PropertiesSidebar({
           placeholder="Área total estimada (ha)"
           className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white focus:border-emerald-500 focus:outline-none"
         />
+        <label className="block rounded-lg border border-dashed border-slate-700 bg-slate-950/60 px-3 py-2 text-xs text-slate-300 hover:border-sky-500 cursor-pointer">
+          {boundaryName ? `Perímetro: ${boundaryName}` : "+ Perímetro da fazenda (GeoJSON opcional)"}
+          <input
+            type="file"
+            accept=".geojson,.json"
+            onChange={handleBoundaryFile}
+            className="hidden"
+          />
+        </label>
         {error && <p className="text-xs text-rose-400">{error}</p>}
         <button
           type="submit"
