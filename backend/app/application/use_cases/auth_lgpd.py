@@ -15,6 +15,7 @@ from app.domain.user import (
     InvalidCredentialsError,
     User,
     UserNotFoundError,
+    validate_user_name,
 )
 
 
@@ -139,3 +140,34 @@ class DeleteUserAccountUseCase:
             AuditLogEntry(user_id=None, action="ACCOUNT_DELETED", resource_type="USER")
         )
         self._user_repo.delete_by_id(user_id)
+
+
+class GetProfileUseCase:
+    """Caso de uso para leitura do perfil do usuário autenticado."""
+
+    def __init__(self, user_repo: UserRepositoryPort) -> None:
+        self._user_repo = user_repo
+
+    def execute(self, user_id: UUID) -> User:
+        user = self._user_repo.get_by_id(user_id)
+        if user is None:
+            raise UserNotFoundError("Usuário não encontrado.")
+        return user
+
+
+class UpdateProfileUseCase:
+    """Caso de uso para atualização do nome do usuário autenticado."""
+
+    def __init__(self, user_repo: UserRepositoryPort, audit_repo: AuditLogPort) -> None:
+        self._user_repo = user_repo
+        self._audit_repo = audit_repo
+
+    def execute(self, user_id: UUID, name: str) -> User:
+        clean_name = validate_user_name(name)
+        updated = self._user_repo.update_name(user_id=user_id, name=clean_name)
+        if updated is None:
+            raise UserNotFoundError("Usuário não encontrado.")
+        self._audit_repo.record(
+            AuditLogEntry(user_id=user_id, action="PROFILE_UPDATED", resource_type="USER")
+        )
+        return updated

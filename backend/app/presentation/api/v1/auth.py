@@ -3,7 +3,7 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, field_validator
 
 from app.application.ports.auth_ports import (
     AuditLogPort,
@@ -11,14 +11,22 @@ from app.application.ports.auth_ports import (
     TokenServicePort,
     UserRepositoryPort,
 )
-from app.application.use_cases.auth_lgpd import LoginUserUseCase, RegisterUserUseCase
+from app.application.use_cases.auth_lgpd import (
+    GetProfileUseCase,
+    LoginUserUseCase,
+    RegisterUserUseCase,
+    UpdateProfileUseCase,
+)
 from app.domain.user import (
     ConsentRequiredError,
     EmailAlreadyRegisteredError,
     InvalidCredentialsError,
+    InvalidUserNameError,
+    UserNotFoundError,
 )
 from app.presentation.api.v1.dependencies import (
     get_audit_repo,
+    get_current_user_id,
     get_password_hasher,
     get_token_service,
     get_user_repo,
@@ -49,6 +57,18 @@ class LoginRequest(BaseModel):
 class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
+
+
+class ProfileUpdateRequest(BaseModel):
+    name: str = Field(min_length=2, max_length=150)
+
+    @field_validator("name")
+    @classmethod
+    def validate_trimmed_name(cls, value: str) -> str:
+        cleaned = value.strip()
+        if len(cleaned) < 2:
+            raise ValueError("Nome deve ter ao menos 2 caracteres.")
+        return cleaned
 
 
 @router.post(
@@ -110,3 +130,45 @@ def login(
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(exc)) from exc
 
     return TokenResponse(access_token=token.access_token, token_type=token.token_type)
+
+
+@router.get("/me", response_model=RegisterResponse, summary="Dados do usuário autenticado")
+def get_me(
+    user_id: Annotated[UUID, Depends(get_current_user_id)],
+    user_repo: Annotated[UserRepositoryPort, Depends(get_user_repo)],
+) -> RegisterResponse:
+    try:
+        user = GetProfileUseCase(user_repo=user_repo).execute(user_id=user_id)
+    except UserNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    return RegisterResponse(
+        id=user.id,
+        name=user.name,
+        email=user.email,
+        lgpd_consent_at=user.lgpd_consent_at,
+    )
+
+
+@router.patch("/me", response_model=RegisterResponse, summary="Atualiza perfil do usuário")
+def update_me(
+    payload: ProfileUpdateRequest,
+    user_id: Annotated[UUID, Depends(get_current_user_id)],
+    user_repo: Annotated[UserRepositoryPort, Depends(get_user_repo)],
+    audit_repo: Annotated[AuditLogPort, Depends(get_audit_repo)],
+) -> RegisterResponse:
+    try:
+        user = UpdateProfileUseCase(user_repo=user_repo, audit_repo=audit_repo).execute(
+            user_id=user_id, name=payload.name
+        )
+    except InvalidUserNameError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc
+    except UserNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    return RegisterResponse(
+        id=user.id,
+        name=user.name,
+        email=user.email,
+        lgpd_consent_at=user.lgpd_consent_at,
+    )

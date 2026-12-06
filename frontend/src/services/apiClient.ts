@@ -1,4 +1,4 @@
-import type { HealthResponse, Plot, Property, TokenResponse } from "../types/api";
+import type { HealthResponse, Plot, Property, TokenResponse, UserProfile } from "../types/api";
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000";
 
@@ -60,6 +60,32 @@ export function loginUser(payload: { email: string; password: string }): Promise
     method: "POST",
     body: JSON.stringify(payload),
   });
+}
+
+export function fetchMyProfile(token: string): Promise<UserProfile> {
+  return requestJson("/api/v1/auth/me", {}, token);
+}
+
+export function updateMyProfile(token: string, name: string): Promise<UserProfile> {
+  return requestJson(
+    "/api/v1/auth/me",
+    { method: "PATCH", body: JSON.stringify({ name }) },
+    token,
+  );
+}
+
+export function exportMyData(token: string): Promise<Record<string, unknown>> {
+  return requestJson("/api/v1/privacy/export", {}, token);
+}
+
+export async function deleteMyAccount(token: string): Promise<void> {
+  const response = await fetch(`${API_BASE_URL}/api/v1/privacy/account`, {
+    method: "DELETE",
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!response.ok) {
+    throw new ApiError(`Erro ${response.status}`, response.status);
+  }
 }
 
 export function listProperties(token: string): Promise<Property[]> {

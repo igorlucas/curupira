@@ -23,6 +23,18 @@ class UserNotFoundError(DomainError):
     """Usuário não encontrado para a operação solicitada."""
 
 
+class InvalidUserNameError(DomainError):
+    """Nome de usuário inválido (deve ter entre 2 e 150 caracteres)."""
+
+
+def validate_user_name(name: str) -> str:
+    """Normaliza e valida o nome do usuário no domínio."""
+    clean_name = name.strip()
+    if not (2 <= len(clean_name) <= 150):
+        raise InvalidUserNameError("Nome deve ter entre 2 e 150 caracteres.")
+    return clean_name
+
+
 @dataclass(slots=True)
 class User:
     """Entidade de usuário titular de dados na plataforma."""

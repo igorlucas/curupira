@@ -17,6 +17,13 @@ export interface TokenResponse {
   token_type: string;
 }
 
+export interface UserProfile {
+  id: string;
+  name: string;
+  email: string;
+  lgpd_consent_at: string;
+}
+
 export interface Property {
   id: string;
   name: string;

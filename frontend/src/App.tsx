@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { AccountPanel } from "./features/account/AccountPanel";
 import { AuthPanel } from "./features/auth/AuthPanel";
 import { PlotMapEditor } from "./features/map/PlotMapEditor";
 import { PropertiesSidebar } from "./features/properties/PropertiesSidebar";
@@ -17,6 +18,7 @@ export function App() {
   const [selectedPropertyId, setSelectedPropertyId] = useState<string | null>(null);
   const [plots, setPlots] = useState<Plot[]>([]);
   const [areaUnit, setAreaUnit] = useState<AreaUnit>("ha");
+  const [activeView, setActiveView] = useState<"map" | "account">("map");
   const tokenRef = useRef<string | null>(token);
   tokenRef.current = token;
   const selectedPropertyIdRef = useRef<string | null>(null);
@@ -63,6 +65,7 @@ export function App() {
     setProperties([]);
     setSelectedPropertyId(null);
     setPlots([]);
+    setActiveView("map");
   }, []);
 
   useEffect(() => {
@@ -148,6 +151,13 @@ export function App() {
           )}
           <button
             type="button"
+            onClick={() => setActiveView((prev) => (prev === "map" ? "account" : "map"))}
+            className="rounded-lg border border-slate-700 px-3 py-1.5 text-slate-200 hover:border-emerald-500 cursor-pointer"
+          >
+            {activeView === "map" ? "Minha Conta" : "Voltar ao Mapa"}
+          </button>
+          <button
+            type="button"
             onClick={handleLogout}
             className="rounded-lg border border-slate-700 px-3 py-1.5 text-slate-200 hover:border-rose-500 hover:text-rose-300 cursor-pointer"
           >
@@ -157,49 +167,59 @@ export function App() {
       </header>
 
       <main className="flex-1 p-6 max-w-7xl w-full mx-auto flex flex-col lg:flex-row gap-6">
-        <PropertiesSidebar
-          token={token}
-          properties={properties}
-          selectedPropertyId={selectedPropertyId}
-          areaUnit={areaUnit}
-          onSelect={setSelectedPropertyId}
-          onUnauthorized={handleLogout}
-          onCreated={(created, requestToken) => {
-            if (tokenRef.current !== requestToken) return;
-            setProperties((prev) => [created, ...prev]);
-            setSelectedPropertyId(created.id);
-          }}
-          onUpdated={(updated, requestToken) => {
-            if (tokenRef.current !== requestToken) return;
-            setProperties((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
-          }}
-        />
-
-        {selectedProperty ? (
-          <PlotMapEditor
-            key={selectedProperty.id}
+        {activeView === "account" ? (
+          <AccountPanel
             token={token}
-            property={selectedProperty}
-            plots={plots}
-            areaUnit={areaUnit}
             onUnauthorized={handleLogout}
-            onPropertyUpdated={(updated, requestToken) => {
-              if (tokenRef.current !== requestToken) return;
-              setProperties((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
-            }}
-            onPlotsUpdated={() => {
-              loadPlots(token, selectedProperty.id).catch((err: unknown) => {
-                if (err instanceof ApiError && err.status === 401) {
-                  handleLogout();
-                }
-              });
-            }}
+            onAccountDeleted={handleLogout}
           />
         ) : (
-          <section className="flex-1 rounded-2xl border border-dashed border-slate-800 bg-slate-900/40 p-10 flex items-center justify-center text-sm text-slate-400">
-            Cadastre ou selecione uma propriedade ao lado para desenhar ou importar talhões no
-            mapa.
-          </section>
+          <>
+            <PropertiesSidebar
+              token={token}
+              properties={properties}
+              selectedPropertyId={selectedPropertyId}
+              areaUnit={areaUnit}
+              onSelect={setSelectedPropertyId}
+              onUnauthorized={handleLogout}
+              onCreated={(created, requestToken) => {
+                if (tokenRef.current !== requestToken) return;
+                setProperties((prev) => [created, ...prev]);
+                setSelectedPropertyId(created.id);
+              }}
+              onUpdated={(updated, requestToken) => {
+                if (tokenRef.current !== requestToken) return;
+                setProperties((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
+              }}
+            />
+
+            {selectedProperty ? (
+              <PlotMapEditor
+                key={selectedProperty.id}
+                token={token}
+                property={selectedProperty}
+                plots={plots}
+                areaUnit={areaUnit}
+                onUnauthorized={handleLogout}
+                onPropertyUpdated={(updated, requestToken) => {
+                  if (tokenRef.current !== requestToken) return;
+                  setProperties((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
+                }}
+                onPlotsUpdated={() => {
+                  loadPlots(token, selectedProperty.id).catch((err: unknown) => {
+                    if (err instanceof ApiError && err.status === 401) {
+                      handleLogout();
+                    }
+                  });
+                }}
+              />
+            ) : (
+              <section className="flex-1 rounded-2xl border border-dashed border-slate-800 bg-slate-900/40 p-10 flex items-center justify-center text-sm text-slate-400">
+                Cadastre ou selecione uma propriedade ao lado para desenhar ou importar talhões no
+                mapa.
+              </section>
+            )}
+          </>
         )}
       </main>
     </div>
