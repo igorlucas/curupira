@@ -40,6 +40,7 @@ export function PlotMapEditor({
   const mapRef = useRef<L.Map | null>(null);
   const savedLayerRef = useRef<L.LayerGroup | null>(null);
   const draftLayerRef = useRef<L.LayerGroup | null>(null);
+  const plotLayersRef = useRef<Map<string, L.GeoJSON>>(new Map());
 
   const [drawMode, setDrawMode] = useState<"none" | "plot" | "boundary">("none");
   const isDrawing = drawMode !== "none";
@@ -48,6 +49,7 @@ export function PlotMapEditor({
   const [editingPlotId, setEditingPlotId] = useState<string | null>(null);
   const [editingPlotName, setEditingPlotName] = useState("");
   const [confirmDeletePlotId, setConfirmDeletePlotId] = useState<string | null>(null);
+  const [selectedPlotId, setSelectedPlotId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [pendingSyncAreaHa, setPendingSyncAreaHa] = useState<number | null>(null);
   const [feedback, setFeedback] = useState<{ type: "ok" | "warn" | "err"; text: string } | null>(
@@ -112,6 +114,7 @@ export function PlotMapEditor({
 
     layer.clearLayers();
     const bounds = L.latLngBounds([]);
+    plotLayersRef.current.clear();
 
     if (property.boundary) {
       const boundaryLayer = L.geoJSON(property.boundary, {
@@ -146,6 +149,7 @@ export function PlotMapEditor({
         },
       }).bindPopup(popupEl);
       geo.addTo(layer);
+      plotLayersRef.current.set(plot.id, geo);
       bounds.extend(geo.getBounds());
     }
     if (bounds.isValid()) {
@@ -475,7 +479,9 @@ export function PlotMapEditor({
             {plots.map((plot) => (
               <li
                 key={plot.id}
-                className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs"
+                className={`flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs transition-colors ${
+                  selectedPlotId === plot.id ? "bg-emerald-500/10" : ""
+                }`}
               >
                 {editingPlotId === plot.id ? (
                   <div className="flex flex-1 flex-wrap items-center gap-2">
@@ -525,12 +531,23 @@ export function PlotMapEditor({
                   </div>
                 ) : (
                   <>
-                    <div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedPlotId(plot.id);
+                        const geo = plotLayersRef.current.get(plot.id);
+                        if (geo) {
+                          geo.openPopup();
+                          mapRef.current?.panTo(geo.getBounds().getCenter());
+                        }
+                      }}
+                      className="text-left cursor-pointer hover:text-emerald-300 transition-colors"
+                    >
                       <span className="font-medium text-white">{plot.name}</span>
                       <span className="ml-2 text-slate-400">
                         {formatArea(plot.area_ha, areaUnit)}
                       </span>
-                    </div>
+                    </button>
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
