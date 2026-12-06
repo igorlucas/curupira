@@ -40,6 +40,7 @@ class PlotResponse(BaseModel):
     geometry: dict[str, Any]
     area_ha: float
     input_source: str
+    warnings: list[str] = []
     created_at: datetime
 
     @classmethod
@@ -51,6 +52,7 @@ class PlotResponse(BaseModel):
             geometry=plot.geometry_geojson,
             area_ha=plot.area_ha,
             input_source=plot.input_source,
+            warnings=plot.warnings,
             created_at=plot.created_at,
         )
 

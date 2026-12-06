@@ -1,6 +1,7 @@
+import json
 from uuid import UUID
 
-from geoalchemy2.functions import ST_X, ST_Y
+from geoalchemy2.functions import ST_X, ST_Y, ST_AsGeoJSON
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -20,12 +21,18 @@ class PostgresPropertyRepository:
             if prop.latitude is not None and prop.longitude is not None
             else None
         )
+        boundary_geom = (
+            func.ST_SetSRID(func.ST_GeomFromGeoJSON(json.dumps(prop.boundary_geojson)), 4326)
+            if prop.boundary_geojson is not None
+            else None
+        )
         model = PropertyModel(
             id=prop.id,
             user_id=prop.user_id,
             name=prop.name,
             total_area_ha=prop.total_area_ha,
             centroid=centroid,
+            boundary_geom=boundary_geom,
             created_at=prop.created_at,
         )
         self._session.add(model)
@@ -41,6 +48,7 @@ class PostgresPropertyRepository:
                 PropertyModel.total_area_ha,
                 ST_Y(PropertyModel.centroid).label("latitude"),
                 ST_X(PropertyModel.centroid).label("longitude"),
+                ST_AsGeoJSON(PropertyModel.boundary_geom).label("boundary_str"),
                 PropertyModel.created_at,
             )
             .where(PropertyModel.user_id == user_id)
@@ -55,6 +63,7 @@ class PostgresPropertyRepository:
                 total_area_ha=row.total_area_ha,
                 latitude=row.latitude,
                 longitude=row.longitude,
+                boundary_geojson=json.loads(row.boundary_str) if row.boundary_str else None,
                 created_at=row.created_at,
             )
             for row in rows
@@ -68,6 +77,7 @@ class PostgresPropertyRepository:
             PropertyModel.total_area_ha,
             ST_Y(PropertyModel.centroid).label("latitude"),
             ST_X(PropertyModel.centroid).label("longitude"),
+            ST_AsGeoJSON(PropertyModel.boundary_geom).label("boundary_str"),
             PropertyModel.created_at,
         ).where(PropertyModel.id == property_id, PropertyModel.user_id == user_id)
         row = self._session.execute(stmt).first()
@@ -80,6 +90,7 @@ class PostgresPropertyRepository:
             total_area_ha=row.total_area_ha,
             latitude=row.latitude,
             longitude=row.longitude,
+            boundary_geojson=json.loads(row.boundary_str) if row.boundary_str else None,
             created_at=row.created_at,
         )
 
@@ -97,6 +108,11 @@ class PostgresPropertyRepository:
         model.centroid = (
             func.ST_SetSRID(func.ST_MakePoint(prop.longitude, prop.latitude), 4326)
             if prop.latitude is not None and prop.longitude is not None
+            else None
+        )
+        model.boundary_geom = (
+            func.ST_SetSRID(func.ST_GeomFromGeoJSON(json.dumps(prop.boundary_geojson)), 4326)
+            if prop.boundary_geojson is not None
             else None
         )
         self._session.commit()

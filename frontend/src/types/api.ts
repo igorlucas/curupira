@@ -23,6 +23,7 @@ export interface Property {
   total_area_ha: number;
   latitude: number | null;
   longitude: number | null;
+  boundary?: GeoJSON.GeoJsonObject | null;
   created_at: string;
 }
 
@@ -33,5 +34,6 @@ export interface Plot {
   geometry: GeoJSON.GeoJsonObject;
   area_ha: number;
   input_source: "import" | "draw";
+  warnings?: string[];
   created_at: string;
 }

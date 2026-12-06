@@ -68,7 +68,13 @@ export function listProperties(token: string): Promise<Property[]> {
 
 export function createProperty(
   token: string,
-  payload: { name: string; total_area_ha: number; latitude?: number; longitude?: number },
+  payload: {
+    name: string;
+    total_area_ha: number;
+    latitude?: number;
+    longitude?: number;
+    boundary?: GeoJSON.GeoJsonObject | null;
+  },
 ): Promise<Property> {
   return requestJson(
     "/api/v1/properties",

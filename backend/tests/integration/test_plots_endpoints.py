@@ -128,3 +128,69 @@ def test_import_geojson_and_draw_plot_endpoints() -> None:
     r_list = client.get(f"/api/v1/properties/{prop_id}/plots", headers=headers)
     assert r_list.status_code == 200
     assert len(r_list.json()) == 2
+
+
+def test_plot_outside_property_boundary_emits_soft_warning() -> None:
+    client = _build_client()
+    client.post(
+        "/api/v1/auth/register",
+        json={
+            "name": "Produtor",
+            "email": "warn@fazenda.com",
+            "password": "Password123",
+            "lgpd_consent": True,
+        },
+    )
+    token = client.post(
+        "/api/v1/auth/login",
+        json={"email": "warn@fazenda.com", "password": "Password123"},
+    ).json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+
+    prop_res = client.post(
+        "/api/v1/properties",
+        headers=headers,
+        json={
+            "name": "Fazenda Limite",
+            "total_area_ha": 50.0,
+            "boundary": {
+                "type": "Polygon",
+                "coordinates": [
+                    [
+                        [-60.15, -12.80],
+                        [-60.14, -12.80],
+                        [-60.14, -12.79],
+                        [-60.15, -12.79],
+                        [-60.15, -12.80],
+                    ]
+                ],
+            },
+        },
+    )
+    assert prop_res.status_code == 201
+    prop_id = prop_res.json()["id"]
+
+    # Talhão fora do perímetro e acima de 50 ha -> 201 com warnings
+    r_draw = client.post(
+        f"/api/v1/properties/{prop_id}/plots",
+        headers=headers,
+        json={
+            "name": "Talhão Externo",
+            "geometry": {
+                "type": "Polygon",
+                "coordinates": [
+                    [
+                        [-60.20, -12.80],
+                        [-60.19, -12.80],
+                        [-60.19, -12.79],
+                        [-60.20, -12.79],
+                        [-60.20, -12.80],
+                    ]
+                ],
+            },
+        },
+    )
+    assert r_draw.status_code == 201
+    warnings = r_draw.json()["warnings"]
+    assert any("perímetro" in w for w in warnings)
+    assert any("excede" in w for w in warnings)

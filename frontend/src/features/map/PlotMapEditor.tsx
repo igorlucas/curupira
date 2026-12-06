@@ -32,7 +32,9 @@ export function PlotMapEditor({
   const [draftPoints, setDraftPoints] = useState<LatLngPoint[]>([]);
   const [plotName, setPlotName] = useState("");
   const [busy, setBusy] = useState(false);
-  const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  const [feedback, setFeedback] = useState<{ type: "ok" | "warn" | "err"; text: string } | null>(
+    null,
+  );
 
   const draftAreaHa = useMemo(() => calculatePolygonAreaHa(draftPoints), [draftPoints]);
 
@@ -91,9 +93,22 @@ export function PlotMapEditor({
     if (!layer || !map) return;
 
     layer.clearLayers();
-    if (plots.length === 0) return;
-
     const bounds = L.latLngBounds([]);
+
+    if (property.boundary) {
+      const boundaryLayer = L.geoJSON(property.boundary, {
+        style: {
+          color: "#38bdf8",
+          weight: 2,
+          dashArray: "8 6",
+          fillColor: "#38bdf8",
+          fillOpacity: 0.04,
+        },
+      });
+      boundaryLayer.addTo(layer);
+      bounds.extend(boundaryLayer.getBounds());
+    }
+
     for (const plot of plots) {
       const popupEl = document.createElement("div");
       const titleEl = document.createElement("strong");
@@ -118,7 +133,7 @@ export function PlotMapEditor({
     if (bounds.isValid()) {
       map.fitBounds(bounds, { padding: [30, 30] });
     }
-  }, [plots]);
+  }, [plots, property.boundary]);
 
   // Renderiza rascunho de polígono desenhado
   useEffect(() => {
@@ -155,14 +170,21 @@ export function PlotMapEditor({
     setBusy(true);
     setFeedback(null);
     try {
-      await createDrawnPlot(token, property.id, {
+      const saved = await createDrawnPlot(token, property.id, {
         name: plotName.trim(),
         geometry: toClosedGeoJsonPolygon(draftPoints),
       });
       setDraftPoints([]);
       setPlotName("");
       setIsDrawing(false);
-      setFeedback({ type: "ok", text: "Talhão desenhado salvo com sucesso." });
+      if (saved.warnings && saved.warnings.length > 0) {
+        setFeedback({
+          type: "warn",
+          text: `Talhão salvo com aviso: ${saved.warnings.join(" ")}`,
+        });
+      } else {
+        setFeedback({ type: "ok", text: "Talhão desenhado salvo com sucesso." });
+      }
       onPlotsUpdated();
     } catch (err: unknown) {
       if (err instanceof ApiError && err.status === 401) {
@@ -185,10 +207,18 @@ export function PlotMapEditor({
     setFeedback(null);
     try {
       const imported = await importPlotsFile(token, property.id, file);
-      setFeedback({
-        type: "ok",
-        text: `${imported.length} talhão(ões) importado(s) com sucesso.`,
-      });
+      const allWarnings = Array.from(new Set(imported.flatMap((p) => p.warnings ?? [])));
+      if (allWarnings.length > 0) {
+        setFeedback({
+          type: "warn",
+          text: `${imported.length} talhão(ões) importado(s) com aviso: ${allWarnings.join(" ")}`,
+        });
+      } else {
+        setFeedback({
+          type: "ok",
+          text: `${imported.length} talhão(ões) importado(s) com sucesso.`,
+        });
+      }
       onPlotsUpdated();
     } catch (err: unknown) {
       if (err instanceof ApiError && err.status === 401) {
@@ -282,7 +312,9 @@ export function PlotMapEditor({
           className={`rounded-lg border px-3 py-2 text-xs ${
             feedback.type === "ok"
               ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
-              : "border-rose-500/40 bg-rose-500/10 text-rose-300"
+              : feedback.type === "warn"
+                ? "border-amber-500/40 bg-amber-500/10 text-amber-200"
+                : "border-rose-500/40 bg-rose-500/10 text-rose-300"
           }`}
         >
           {feedback.text}

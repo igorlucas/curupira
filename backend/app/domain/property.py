@@ -1,5 +1,6 @@
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from typing import Any
 from uuid import UUID, uuid4
 
 from app.domain.user import DomainError
@@ -22,6 +23,7 @@ class Property:
     total_area_ha: float = 0.0
     latitude: float | None = None
     longitude: float | None = None
+    boundary_geojson: dict[str, Any] | None = None
     id: UUID = field(default_factory=uuid4)
     created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
 
