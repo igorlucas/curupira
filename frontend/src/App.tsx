@@ -147,6 +147,7 @@ export function App() {
           properties={properties}
           selectedPropertyId={selectedPropertyId}
           onSelect={setSelectedPropertyId}
+          onUnauthorized={handleLogout}
           onCreated={(created, requestToken) => {
             if (tokenRef.current !== requestToken) return;
             setProperties((prev) => [created, ...prev]);
@@ -160,7 +161,14 @@ export function App() {
             token={token}
             property={selectedProperty}
             plots={plots}
-            onPlotsUpdated={() => loadPlots(token, selectedProperty.id)}
+            onUnauthorized={handleLogout}
+            onPlotsUpdated={() => {
+              loadPlots(token, selectedProperty.id).catch((err: unknown) => {
+                if (err instanceof ApiError && err.status === 401) {
+                  handleLogout();
+                }
+              });
+            }}
           />
         ) : (
           <section className="flex-1 rounded-2xl border border-dashed border-slate-800 bg-slate-900/40 p-10 flex items-center justify-center text-sm text-slate-400">

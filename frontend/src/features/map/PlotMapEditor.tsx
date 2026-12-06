@@ -1,6 +1,6 @@
 import L from "leaflet";
 import { type ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
-import { createDrawnPlot, importPlotsFile } from "../../services/apiClient";
+import { ApiError, createDrawnPlot, importPlotsFile } from "../../services/apiClient";
 import type { Plot, Property } from "../../types/api";
 import {
   calculatePolygonAreaHa,
@@ -13,6 +13,7 @@ interface PlotMapEditorProps {
   property: Property;
   plots: Plot[];
   onPlotsUpdated: () => void;
+  onUnauthorized: () => void;
 }
 
 export function PlotMapEditor({
@@ -20,6 +21,7 @@ export function PlotMapEditor({
   property,
   plots,
   onPlotsUpdated,
+  onUnauthorized,
 }: PlotMapEditorProps) {
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -163,6 +165,10 @@ export function PlotMapEditor({
       setFeedback({ type: "ok", text: "Talhão desenhado salvo com sucesso." });
       onPlotsUpdated();
     } catch (err: unknown) {
+      if (err instanceof ApiError && err.status === 401) {
+        onUnauthorized();
+        return;
+      }
       setFeedback({
         type: "err",
         text: err instanceof Error ? err.message : "Erro ao salvar talhão.",
@@ -185,6 +191,10 @@ export function PlotMapEditor({
       });
       onPlotsUpdated();
     } catch (err: unknown) {
+      if (err instanceof ApiError && err.status === 401) {
+        onUnauthorized();
+        return;
+      }
       setFeedback({
         type: "err",
         text: err instanceof Error ? err.message : "Erro ao importar arquivo.",

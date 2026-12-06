@@ -1,5 +1,5 @@
 import { type FormEvent, useState } from "react";
-import { createProperty } from "../../services/apiClient";
+import { ApiError, createProperty } from "../../services/apiClient";
 import type { Property } from "../../types/api";
 
 interface PropertiesSidebarProps {
@@ -8,6 +8,7 @@ interface PropertiesSidebarProps {
   selectedPropertyId: string | null;
   onSelect: (id: string) => void;
   onCreated: (prop: Property, requestToken: string) => void;
+  onUnauthorized: () => void;
 }
 
 export function PropertiesSidebar({
@@ -16,6 +17,7 @@ export function PropertiesSidebar({
   selectedPropertyId,
   onSelect,
   onCreated,
+  onUnauthorized,
 }: PropertiesSidebarProps) {
   const [name, setName] = useState("");
   const [areaHa, setAreaHa] = useState("");
@@ -35,6 +37,10 @@ export function PropertiesSidebar({
       setAreaHa("");
       onCreated(created, token);
     } catch (err: unknown) {
+      if (err instanceof ApiError && err.status === 401) {
+        onUnauthorized();
+        return;
+      }
       setError(err instanceof Error ? err.message : "Erro ao criar fazenda.");
     } finally {
       setCreating(false);
