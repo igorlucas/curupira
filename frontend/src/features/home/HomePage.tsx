@@ -73,6 +73,69 @@ export function HomePage({ health, onEnter }: HomePageProps) {
               </p>
             </div>
           </section>
+
+          <section className="space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-300">
+                Roadmap por Marcos
+              </h2>
+              <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300">
+                Marco 1 ativo
+              </span>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+              <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-4 space-y-1.5">
+                <div className="flex items-center justify-between text-[11px] font-semibold text-emerald-300">
+                  <span>Marco 1</span>
+                  <span>Concluído</span>
+                </div>
+                <p className="text-xs font-medium text-white">Base & Cadastro Geoespacial</p>
+                <p className="text-[11px] text-slate-300 leading-relaxed">
+                  Conta/privacidade, propriedades com perímetro, desenho e importação de talhões.
+                </p>
+              </div>
+              <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-4 space-y-1.5">
+                <div className="flex items-center justify-between text-[11px] font-semibold text-sky-300">
+                  <span>Marco 2</span>
+                  <span>Próximo</span>
+                </div>
+                <p className="text-xs font-medium text-white">Satélite Sentinel-2</p>
+                <p className="text-[11px] text-slate-400 leading-relaxed">
+                  Catálogo STAC Copernicus, recorte por talhão e máscara de nuvens.
+                </p>
+              </div>
+              <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-4 space-y-1.5">
+                <div className="flex items-center justify-between text-[11px] font-semibold text-slate-400">
+                  <span>Marco 3</span>
+                  <span>Planejado</span>
+                </div>
+                <p className="text-xs font-medium text-white">Indicadores & Alertas</p>
+                <p className="text-[11px] text-slate-400 leading-relaxed">
+                  NDVI/NDMI, risco de incêndio, alertas automáticos e dashboard.
+                </p>
+              </div>
+              <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-4 space-y-1.5">
+                <div className="flex items-center justify-between text-[11px] font-semibold text-slate-400">
+                  <span>Marco 4</span>
+                  <span>Planejado</span>
+                </div>
+                <p className="text-xs font-medium text-white">Relatórios PDF + IA</p>
+                <p className="text-[11px] text-slate-400 leading-relaxed">
+                  Resumos executivos auditáveis com grounding e exportação em PDF.
+                </p>
+              </div>
+              <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-4 space-y-1.5">
+                <div className="flex items-center justify-between text-[11px] font-semibold text-slate-400">
+                  <span>Marco 5</span>
+                  <span>Planejado</span>
+                </div>
+                <p className="text-xs font-medium text-white">Piloto & Hardening</p>
+                <p className="text-[11px] text-slate-400 leading-relaxed">
+                  Validação em área real de silvicultura, segurança e deploy em produção.
+                </p>
+              </div>
+            </div>
+          </section>
         </div>
       </main>
 
