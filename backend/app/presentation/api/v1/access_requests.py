@@ -89,10 +89,12 @@ def create_access_request(
         db.commit()
     except IntegrityError as exc:
         db.rollback()
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Já existe uma solicitação de acesso pendente para este e-mail.",
-        ) from exc
+        if "uq_access_requests_pending_email" in str(exc):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Já existe uma solicitação de acesso pendente para este e-mail.",
+            ) from exc
+        raise
     return AccessRequestResponse(
         id=model.id,
         name=model.name,
