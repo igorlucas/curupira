@@ -1,0 +1,48 @@
+services:
+  postgres:
+    image: postgis/postgis:16-3.4-alpine
+    container_name: curupira-postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-curupira}
+      POSTGRES_USER: ${POSTGRES_USER:-curupira}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-curupira}
+    ports:
+      - "5432:5432"
+    volumes:
+      - curupira_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-curupira} -d ${POSTGRES_DB:-curupira}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: curupira-backend
+    environment:
+      APP_NAME: ${APP_NAME:-curupira-api}
+      APP_ENV: ${APP_ENV:-development}
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-curupira}:${POSTGRES_PASSWORD:-curupira}@postgres:5432/${POSTGRES_DB:-curupira}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://localhost:3000}
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8000}
+    container_name: curupira-frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+
+volumes:
+  curupira_pgdata:

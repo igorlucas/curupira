@@ -1,0 +1,30 @@
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.infrastructure.config.settings import get_settings
+from app.presentation.api.v1.health import router as health_router
+
+
+def create_app() -> FastAPI:
+    """Factory da aplicação FastAPI configurada para o projeto Curupira."""
+    settings = get_settings()
+
+    application = FastAPI(
+        title="Curupira API",
+        description="API de monitoramento florestal inteligente para silvicultura.",
+        version="0.1.0",
+    )
+
+    application.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origins_list,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    application.include_router(health_router)
+    return application
+
+
+app = create_app()
