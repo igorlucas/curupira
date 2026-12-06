@@ -15,4 +15,5 @@ Substituir análises manuais de mapas e relatórios por um **dashboard executivo
 
 ### Fase de Construção (Desenvolvimento)
 - [04 - Construção: Metodologia Ágil, GitHub Flow, Padrões SOLID e Backlog de Issues](docs/engenharia/04-construcao-plano-execucao.md)
+- [05 - Viabilidade: TDD, BDD e DevOps no MVP](docs/engenharia/05-viabilidade-tdd-bdd-devops.md)
 - [Guia de Contribuição (GitHub Flow)](CONTRIBUTING.md)
