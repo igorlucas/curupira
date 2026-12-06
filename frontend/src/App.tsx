@@ -65,6 +65,7 @@ export function App() {
     setProperties([]);
     setSelectedPropertyId(null);
     setPlots([]);
+    setActiveView("map");
   }, []);
 
   useEffect(() => {
