@@ -139,50 +139,41 @@ class KMLPlotParser:
             name = name_el.text.strip() if name_el is not None and name_el.text else f"Talhão {idx}"
 
             polygon_els = [el for el in placemark.iter() if el.tag.endswith("Polygon")]
+            if not polygon_els:
+                raise InvalidPlotGeometryError(f"Placemark '{name}' não contém um Polygon.")
+
             polygons: list[Polygon] = []
-
-            if polygon_els:
-                for poly_el in polygon_els:
-                    outer_el = next(
-                        (el for el in poly_el.iter() if el.tag.endswith("outerBoundaryIs")), None
-                    )
-                    outer_coord_el = (
-                        next((el for el in outer_el.iter() if el.tag.endswith("coordinates")), None)
-                        if outer_el is not None
-                        else next(
-                            (el for el in poly_el.iter() if el.tag.endswith("coordinates")), None
-                        )
-                    )
-                    if outer_coord_el is None or not outer_coord_el.text:
-                        raise InvalidPlotGeometryError(f"Placemark '{name}' sem coordenadas.")
-                    outer_coords = self._parse_coords(outer_coord_el.text)
-
-                    holes: list[list[tuple[float, float]]] = []
-                    for inner_el in poly_el.iter():
-                        if inner_el.tag.endswith("innerBoundaryIs"):
-                            inner_coord = next(
-                                (
-                                    el
-                                    for el in inner_el.iter()
-                                    if el.tag.endswith("coordinates")
-                                ),
-                                None,
-                            )
-                            if inner_coord is not None and inner_coord.text:
-                                holes.append(self._parse_coords(inner_coord.text))
-
-                    try:
-                        polygons.append(Polygon(shell=outer_coords, holes=holes or None))
-                    except Exception as exc:
-                        raise InvalidPlotGeometryError(f"Polígono KML inválido: {exc}") from exc
-            else:
-                coord_el = next(
-                    (el for el in placemark.iter() if el.tag.endswith("coordinates")), None
+            for poly_el in polygon_els:
+                outer_el = next(
+                    (el for el in poly_el.iter() if el.tag.endswith("outerBoundaryIs")), None
                 )
-                if coord_el is None or not coord_el.text:
+                outer_coord_el = (
+                    next((el for el in outer_el.iter() if el.tag.endswith("coordinates")), None)
+                    if outer_el is not None
+                    else next(
+                        (el for el in poly_el.iter() if el.tag.endswith("coordinates")), None
+                    )
+                )
+                if outer_coord_el is None or not outer_coord_el.text:
                     raise InvalidPlotGeometryError(f"Placemark '{name}' sem coordenadas.")
+                outer_coords = self._parse_coords(outer_coord_el.text)
+
+                holes: list[list[tuple[float, float]]] = []
+                for inner_el in poly_el.iter():
+                    if inner_el.tag.endswith("innerBoundaryIs"):
+                        inner_coord = next(
+                            (
+                                el
+                                for el in inner_el.iter()
+                                if el.tag.endswith("coordinates")
+                            ),
+                            None,
+                        )
+                        if inner_coord is not None and inner_coord.text:
+                            holes.append(self._parse_coords(inner_coord.text))
+
                 try:
-                    polygons.append(Polygon(self._parse_coords(coord_el.text)))
+                    polygons.append(Polygon(shell=outer_coords, holes=holes or None))
                 except Exception as exc:
                     raise InvalidPlotGeometryError(f"Polígono KML inválido: {exc}") from exc
 

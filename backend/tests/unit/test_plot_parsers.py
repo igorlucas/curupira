@@ -172,3 +172,13 @@ def test_kml_parser_preserves_inner_boundary_holes() -> None:
     plots = PlotParserFactory().get_parser("clareira.kml").parse(kml)
     assert len(plots) == 1
     assert len(plots[0].geometry_geojson["coordinates"]) == 2
+
+
+def test_kml_parser_rejects_linestring_without_polygon() -> None:
+    kml = (
+        b"<kml><Placemark><name>Linha</name><LineString><coordinates>"
+        b"-60.15,-12.80,0 -60.14,-12.80,0 -60.14,-12.79,0"
+        b"</coordinates></LineString></Placemark></kml>"
+    )
+    with pytest.raises(InvalidPlotGeometryError):
+        PlotParserFactory().get_parser("line.kml").parse(kml)
