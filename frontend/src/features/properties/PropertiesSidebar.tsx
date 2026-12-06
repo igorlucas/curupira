@@ -226,7 +226,7 @@ export function PropertiesSidebar({
           step="0.01"
           value={areaHa}
           onChange={(e) => setAreaHa(e.target.value)}
-          placeholder="Área total estimada (ha)"
+          placeholder="Área declarada (ha - opcional, calculada pelo perímetro)"
           className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white focus:border-emerald-500 focus:outline-none"
         />
         <label className="block rounded-lg border border-dashed border-slate-700 bg-slate-950/60 px-3 py-2 text-xs text-slate-300 hover:border-sky-500 cursor-pointer">

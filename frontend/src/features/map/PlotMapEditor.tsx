@@ -44,6 +44,7 @@ export function PlotMapEditor({
   const [draftPoints, setDraftPoints] = useState<LatLngPoint[]>([]);
   const [plotName, setPlotName] = useState("");
   const [busy, setBusy] = useState(false);
+  const [pendingSyncAreaHa, setPendingSyncAreaHa] = useState<number | null>(null);
   const [feedback, setFeedback] = useState<{ type: "ok" | "warn" | "err"; text: string } | null>(
     null,
   );
@@ -216,13 +217,30 @@ export function PlotMapEditor({
     if (draftPoints.length < 3) return;
     setBusy(true);
     setFeedback(null);
+    setPendingSyncAreaHa(null);
+    const perimeterAreaHa = calculatePolygonAreaHa(draftPoints);
+    const shouldAutoFill = property.total_area_ha === 0;
     try {
       const updated = await updateProperty(token, property.id, {
         boundary: toClosedGeoJsonPolygon(draftPoints),
+        ...(shouldAutoFill ? { total_area_ha: perimeterAreaHa } : {}),
       });
       setDraftPoints([]);
       setDrawMode("none");
-      setFeedback({ type: "ok", text: "Perímetro da propriedade salvo com sucesso." });
+      if (shouldAutoFill) {
+        setFeedback({
+          type: "ok",
+          text: `Perímetro salvo e área preenchida (${formatArea(perimeterAreaHa, areaUnit)}).`,
+        });
+      } else if (Math.abs(perimeterAreaHa - property.total_area_ha) > 0.5) {
+        setPendingSyncAreaHa(perimeterAreaHa);
+        setFeedback({
+          type: "warn",
+          text: `Perímetro salvo (${formatArea(perimeterAreaHa, areaUnit)}), diferente da área declarada (${formatArea(property.total_area_ha, areaUnit)}).`,
+        });
+      } else {
+        setFeedback({ type: "ok", text: "Perímetro da propriedade salvo com sucesso." });
+      }
       onPropertyUpdated(updated, token);
       onPlotsUpdated();
     } catch (err: unknown) {
@@ -233,6 +251,33 @@ export function PlotMapEditor({
       setFeedback({
         type: "err",
         text: err instanceof Error ? err.message : "Erro ao salvar perímetro.",
+      });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleSyncAreaToPerimeter() {
+    if (pendingSyncAreaHa === null) return;
+    setBusy(true);
+    try {
+      const updated = await updateProperty(token, property.id, {
+        total_area_ha: pendingSyncAreaHa,
+      });
+      setPendingSyncAreaHa(null);
+      setFeedback({
+        type: "ok",
+        text: `Área da propriedade atualizada para ${formatArea(updated.total_area_ha, areaUnit)}.`,
+      });
+      onPropertyUpdated(updated, token);
+    } catch (err: unknown) {
+      if (err instanceof ApiError && err.status === 401) {
+        onUnauthorized();
+        return;
+      }
+      setFeedback({
+        type: "err",
+        text: err instanceof Error ? err.message : "Erro ao atualizar área.",
       });
     } finally {
       setBusy(false);
@@ -376,8 +421,8 @@ export function PlotMapEditor({
       )}
 
       {feedback && (
-        <p
-          className={`rounded-lg border px-3 py-2 text-xs ${
+        <div
+          className={`rounded-lg border px-3 py-2 text-xs flex flex-wrap items-center justify-between gap-2 ${
             feedback.type === "ok"
               ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
               : feedback.type === "warn"
@@ -385,8 +430,18 @@ export function PlotMapEditor({
                 : "border-rose-500/40 bg-rose-500/10 text-rose-300"
           }`}
         >
-          {feedback.text}
-        </p>
+          <span>{feedback.text}</span>
+          {pendingSyncAreaHa !== null && (
+            <button
+              type="button"
+              onClick={handleSyncAreaToPerimeter}
+              disabled={busy}
+              className="rounded bg-amber-500 px-2.5 py-1 font-semibold text-slate-950 hover:bg-amber-400 cursor-pointer"
+            >
+              Usar área do perímetro
+            </button>
+          )}
+        </div>
       )}
 
       <div
