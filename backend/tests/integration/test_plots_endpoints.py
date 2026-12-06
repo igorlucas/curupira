@@ -192,3 +192,17 @@ def test_plot_outside_property_boundary_is_rejected() -> None:
     )
     assert r_draw.status_code == 422
     assert "perímetro" in r_draw.json()["detail"]
+
+    outside_geojson = (
+        b'{"type":"FeatureCollection","features":[{"type":"Feature",'
+        b'"properties":{"name":"Importado Externo"},'
+        b'"geometry":{"type":"Polygon","coordinates":[[[-60.20,-12.80],[-60.19,-12.80],'
+        b'[-60.19,-12.79],[-60.20,-12.79],[-60.20,-12.80]]]}}]}'
+    )
+    r_import = client.post(
+        f"/api/v1/properties/{prop_id}/plots/import",
+        headers=headers,
+        files={"file": ("externo.geojson", outside_geojson, "application/geo+json")},
+    )
+    assert r_import.status_code == 422
+    assert "perímetro" in r_import.json()["detail"]
