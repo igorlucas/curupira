@@ -141,3 +141,20 @@ def test_update_property_blocks_manual_area_when_boundary_exists() -> None:
         boundary_geojson=boundary,
     )
     assert updated.total_area_ha == expected_ha
+
+
+def test_create_property_calculates_area_from_boundary_when_zero() -> None:
+    repo = InMemoryPropertyRepo()
+    audit = InMemoryAuditRepo()
+    boundary = {
+        "type": "Polygon",
+        "coordinates": [[[-60.15, -12.8], [-60.14, -12.8], [-60.14, -12.79], [-60.15, -12.8]]],
+    }
+    prop = CreatePropertyUseCase(repo, audit).execute(
+        user_id=uuid4(),
+        name="Fazenda Auto Área",
+        total_area_ha=0.0,
+        boundary_geojson=boundary,
+    )
+    assert prop.total_area_ha == round(_calculate_geojson_area_ha(boundary) or 0.0, 2)
+    assert prop.total_area_ha > 0
