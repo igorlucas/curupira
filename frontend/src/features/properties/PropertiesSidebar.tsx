@@ -94,7 +94,7 @@ export function PropertiesSidebar({
         </h2>
         <div className="mt-3 space-y-2 max-h-60 overflow-y-auto">
           {properties.length === 0 ? (
-            <p className="text-xs text-slate-500">Nenhuma fazenda cadastrada ainda.</p>
+            <p className="text-xs text-slate-500">Nenhuma propriedade cadastrada ainda.</p>
           ) : (
             properties.map((prop) => {
               const active = prop.id === selectedPropertyId;
@@ -122,7 +122,7 @@ export function PropertiesSidebar({
 
       <form onSubmit={handleCreate} className="border-t border-slate-800 pt-4 space-y-3">
         <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-          Nova Fazenda
+          Nova Propriedade
         </h3>
         <input
           type="text"
@@ -130,7 +130,7 @@ export function PropertiesSidebar({
           minLength={2}
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder="Nome da fazenda (ex.: Fazenda Cassol)"
+          placeholder="Nome da propriedade (ex.: Fazenda Cassol)"
           className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white focus:border-emerald-500 focus:outline-none"
         />
         <input
@@ -143,7 +143,9 @@ export function PropertiesSidebar({
           className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white focus:border-emerald-500 focus:outline-none"
         />
         <label className="block rounded-lg border border-dashed border-slate-700 bg-slate-950/60 px-3 py-2 text-xs text-slate-300 hover:border-sky-500 cursor-pointer">
-          {boundaryName ? `Perímetro: ${boundaryName}` : "+ Perímetro da fazenda (GeoJSON opcional)"}
+          {boundaryName
+            ? `Perímetro: ${boundaryName}`
+            : "+ Perímetro da propriedade (GeoJSON opcional)"}
           <input
             type="file"
             accept=".geojson,.json"
@@ -157,7 +159,7 @@ export function PropertiesSidebar({
           disabled={creating}
           className="w-full rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50 cursor-pointer"
         >
-          {creating ? "Salvando..." : "+ Cadastrar Fazenda"}
+          {creating ? "Salvando..." : "+ Cadastrar Propriedade"}
         </button>
       </form>
     </aside>

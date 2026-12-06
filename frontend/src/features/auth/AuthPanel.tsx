@@ -41,7 +41,7 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
       </h1>
       <p className="mt-1 text-sm text-slate-400">
         {mode === "login"
-          ? "Entre com suas credenciais para gerenciar fazendas e talhões."
+          ? "Entre com suas credenciais para gerenciar propriedades e talhões."
           : "Cadastre-se com aceite explícito da política de privacidade (LGPD)."}
       </p>
 
