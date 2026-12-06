@@ -208,3 +208,9 @@ def test_parser_rejects_open_ring_and_antimeridian_crossing() -> None:
     ).encode()
     with pytest.raises(InvalidPlotGeometryError):
         factory.get_parser("anti.geojson").parse(antimeridian)
+
+    non_numeric = json.dumps(
+        {"type": "Polygon", "coordinates": [[["bad", "bad"], [1, 0], [1, 1], ["bad", "bad"]]]}
+    ).encode()
+    with pytest.raises(InvalidPlotGeometryError):
+        factory.get_parser("non_num.geojson").parse(non_numeric)

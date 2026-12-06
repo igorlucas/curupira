@@ -35,6 +35,16 @@ def _validate_rings_closed_and_no_antimeridian(geojson: dict[str, Any]) -> None:
                 raise InvalidPlotGeometryError(
                     "Polígono inválido (anel deve possuir ao menos 4 vértices)."
                 )
+            for pt in ring:
+                if not isinstance(pt, (list, tuple)) or len(pt) < 2:
+                    raise InvalidPlotGeometryError("Vértice de polígono inválido.")
+                try:
+                    float(pt[0])
+                    float(pt[1])
+                except (TypeError, ValueError) as exc:
+                    raise InvalidPlotGeometryError(
+                        "Coordenadas do polígono devem ser numéricas."
+                    ) from exc
             if ring[0][:2] != ring[-1][:2]:
                 raise InvalidPlotGeometryError(
                     "Polígono inválido (anel aberto: primeiro e último vértices devem coincidir)."
