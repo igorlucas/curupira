@@ -36,12 +36,18 @@ export function PropertiesSidebar({
         geometry?: GeoJSON.GeoJsonObject;
         features?: Array<{ geometry?: GeoJSON.GeoJsonObject }>;
       };
-      const geom =
-        parsed.type === "FeatureCollection"
-          ? parsed.features?.[0]?.geometry
-          : parsed.type === "Feature"
-            ? parsed.geometry
-            : (parsed as GeoJSON.GeoJsonObject);
+      let geom: GeoJSON.GeoJsonObject | undefined;
+      if (parsed.type === "FeatureCollection") {
+        const features = parsed.features ?? [];
+        if (features.length !== 1) {
+          throw new Error("O arquivo de perímetro deve conter exatamente 1 polígono.");
+        }
+        geom = features[0]?.geometry;
+      } else if (parsed.type === "Feature") {
+        geom = parsed.geometry;
+      } else {
+        geom = parsed as GeoJSON.GeoJsonObject;
+      }
       if (!geom) throw new Error("GeoJSON sem geometria válida.");
       setBoundary(geom);
       setBoundaryName(file.name);

@@ -25,7 +25,7 @@ def _attach_spatial_warnings(
         warnings: list[str] = []
         if boundary_shape is not None:
             plot_shape = shape(plot.geometry_geojson)
-            if not boundary_shape.contains(plot_shape):
+            if not boundary_shape.covers(plot_shape):
                 warnings.append("Talhão fora ou parcialmente fora do perímetro da fazenda.")
         if area_exceeded:
             warnings.append(
@@ -136,4 +136,6 @@ class ListPlotsUseCase:
         prop = self._property_repo.get_by_id_for_user(property_id=property_id, user_id=user_id)
         if prop is None:
             raise PropertyNotFoundError("Propriedade não encontrada.")
-        return self._plot_repo.list_by_property(property_id)
+        plots = self._plot_repo.list_by_property(property_id)
+        _attach_spatial_warnings(prop, [], plots)
+        return plots
