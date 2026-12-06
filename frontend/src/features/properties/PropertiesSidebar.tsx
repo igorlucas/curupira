@@ -95,14 +95,14 @@ export function PropertiesSidebar({
     }
   }
 
-  async function handleSaveEdit(e: FormEvent, propId: string) {
+  async function handleSaveEdit(e: FormEvent, prop: Property) {
     e.preventDefault();
     setError(null);
     setSavingEdit(true);
     try {
-      const updated = await updateProperty(token, propId, {
+      const updated = await updateProperty(token, prop.id, {
         name: editName,
-        total_area_ha: editAreaHa ? Number(editAreaHa) : 0,
+        ...(prop.boundary ? {} : { total_area_ha: editAreaHa ? Number(editAreaHa) : 0 }),
       });
       setEditingId(null);
       onUpdated(updated, token);
@@ -140,7 +140,7 @@ export function PropertiesSidebar({
                   }`}
                 >
                   {isEditing ? (
-                    <form onSubmit={(e) => handleSaveEdit(e, prop.id)} className="space-y-2">
+                    <form onSubmit={(e) => handleSaveEdit(e, prop)} className="space-y-2">
                       <input
                         type="text"
                         required
@@ -153,10 +153,16 @@ export function PropertiesSidebar({
                         type="number"
                         min={0}
                         step="0.01"
+                        disabled={Boolean(prop.boundary)}
                         value={editAreaHa}
                         onChange={(e) => setEditAreaHa(e.target.value)}
-                        className="w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-white"
+                        className="w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-white disabled:opacity-50"
                       />
+                      {prop.boundary && (
+                        <p className="text-[11px] text-sky-300">
+                          Área vinculada ao perímetro (redesenhe no mapa para alterar).
+                        </p>
+                      )}
                       <div className="flex gap-2">
                         <button
                           type="submit"
