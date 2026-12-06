@@ -191,6 +191,16 @@ export function App() {
                 if (tokenRef.current !== requestToken) return;
                 setProperties((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
               }}
+              onDeleted={(deletedId, requestToken) => {
+                if (tokenRef.current !== requestToken) return;
+                setProperties((prev) => {
+                  const remaining = prev.filter((p) => p.id !== deletedId);
+                  setSelectedPropertyId((currentId) =>
+                    currentId === deletedId ? (remaining[0]?.id ?? null) : currentId,
+                  );
+                  return remaining;
+                });
+              }}
             />
 
             {selectedProperty ? (
