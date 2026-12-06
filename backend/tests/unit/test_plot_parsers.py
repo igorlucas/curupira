@@ -182,3 +182,29 @@ def test_kml_parser_rejects_linestring_without_polygon() -> None:
     )
     with pytest.raises(InvalidPlotGeometryError):
         PlotParserFactory().get_parser("line.kml").parse(kml)
+
+
+def test_parser_rejects_open_ring_and_antimeridian_crossing() -> None:
+    factory = PlotParserFactory()
+
+    open_ring = json.dumps(
+        {
+            "type": "Polygon",
+            "coordinates": [
+                [[-60.15, -12.80], [-60.14, -12.80], [-60.14, -12.79], [-60.15, -12.79]]
+            ],
+        }
+    ).encode()
+    with pytest.raises(InvalidPlotGeometryError):
+        factory.get_parser("open.geojson").parse(open_ring)
+
+    antimeridian = json.dumps(
+        {
+            "type": "Polygon",
+            "coordinates": [
+                [[179.0, -1.0], [-179.0, -1.0], [-179.0, -0.5], [179.0, -0.5], [179.0, -1.0]]
+            ],
+        }
+    ).encode()
+    with pytest.raises(InvalidPlotGeometryError):
+        factory.get_parser("anti.geojson").parse(antimeridian)

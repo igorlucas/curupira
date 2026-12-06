@@ -20,12 +20,39 @@ from app.domain.plot import (
 WGS84_GEOD = Geod(ellps="WGS84")
 
 
+def _validate_rings_closed_and_no_antimeridian(geojson: dict[str, Any]) -> None:
+    """Garante que anéis GeoJSON estejam fechados e não cruzem o antimeridiano."""
+    geo_type = geojson.get("type")
+    coords = geojson.get("coordinates")
+    if not isinstance(coords, list):
+        return
+    polygons = [coords] if geo_type == "Polygon" else coords if geo_type == "MultiPolygon" else []
+    for poly in polygons:
+        if not isinstance(poly, list):
+            continue
+        for ring in poly:
+            if not isinstance(ring, list) or len(ring) < 4:
+                raise InvalidPlotGeometryError(
+                    "Polígono inválido (anel deve possuir ao menos 4 vértices)."
+                )
+            if ring[0][:2] != ring[-1][:2]:
+                raise InvalidPlotGeometryError(
+                    "Polígono inválido (anel aberto: primeiro e último vértices devem coincidir)."
+                )
+            for idx in range(len(ring) - 1):
+                if abs(float(ring[idx + 1][0]) - float(ring[idx][0])) > 180.0:
+                    raise InvalidPlotGeometryError(
+                        "Polígono cruza o antimeridiano (±180°); divida a geometria."
+                    )
+
+
 def validate_and_normalize_geometry(
     name: str,
     geojson: dict[str, Any],
     source_crs: str | None = None,
 ) -> ParsedPlotGeometry:
     """Valida polígono, reprojeta para EPSG:4326 se necessário e calcula área geodésica."""
+    _validate_rings_closed_and_no_antimeridian(geojson)
     try:
         geom = shape(geojson)
     except Exception as exc:
