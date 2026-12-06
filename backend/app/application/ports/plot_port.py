@@ -1,0 +1,24 @@
+from typing import Protocol
+from uuid import UUID
+
+from app.domain.plot import ParsedPlotGeometry, Plot
+
+
+class PlotFileParserPort(Protocol):
+    """Estratégia de leitura e normalização de polígonos de um formato específico."""
+
+    def parse(self, content: bytes) -> list[ParsedPlotGeometry]: ...
+
+
+class PlotParserFactoryPort(Protocol):
+    """Fábrica que seleciona o parser adequado pela extensão do arquivo."""
+
+    def get_parser(self, filename: str) -> PlotFileParserPort: ...
+
+
+class PlotRepositoryPort(Protocol):
+    """Porta de persistência para talhões."""
+
+    def create_many(self, plots: list[Plot]) -> list[Plot]: ...
+
+    def list_by_property(self, property_id: UUID) -> list[Plot]: ...
