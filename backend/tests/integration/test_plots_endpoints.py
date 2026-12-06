@@ -130,7 +130,7 @@ def test_import_geojson_and_draw_plot_endpoints() -> None:
     assert len(r_list.json()) == 2
 
 
-def test_plot_outside_property_boundary_emits_soft_warning() -> None:
+def test_plot_outside_property_boundary_is_rejected() -> None:
     client = _build_client()
     client.post(
         "/api/v1/auth/register",
@@ -190,12 +190,5 @@ def test_plot_outside_property_boundary_emits_soft_warning() -> None:
             },
         },
     )
-    assert r_draw.status_code == 201
-    warnings = r_draw.json()["warnings"]
-    assert any("perímetro" in w for w in warnings)
-    assert any("excede" in w for w in warnings)
-
-    # Listagem também recalcula warnings atualizados
-    r_list = client.get(f"/api/v1/properties/{prop_id}/plots", headers=headers)
-    assert r_list.status_code == 200
-    assert any("perímetro" in w for w in r_list.json()[0]["warnings"])
+    assert r_draw.status_code == 422
+    assert "perímetro" in r_draw.json()["detail"]

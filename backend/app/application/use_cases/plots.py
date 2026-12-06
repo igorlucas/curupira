@@ -6,7 +6,7 @@ from shapely.geometry import shape
 from app.application.ports.auth_ports import AuditLogPort
 from app.application.ports.plot_port import PlotParserFactoryPort, PlotRepositoryPort
 from app.application.ports.property_port import PropertyRepositoryPort
-from app.domain.plot import ParsedPlotGeometry, Plot
+from app.domain.plot import InvalidPlotGeometryError, ParsedPlotGeometry, Plot
 from app.domain.property import Property, PropertyNotFoundError
 from app.domain.user import AuditLogEntry
 
@@ -16,7 +16,7 @@ def _attach_spatial_warnings(
     existing_plots: list[Plot],
     new_plots: list[Plot],
 ) -> None:
-    """Adiciona avisos não-bloqueantes sobre perímetro da fazenda e área declarada."""
+    """Valida perímetro da fazenda (bloqueante) e adiciona avisos de área declarada."""
     boundary_shape = shape(prop.boundary_geojson) if prop.boundary_geojson else None
     total_plots_ha = sum(p.area_ha for p in existing_plots) + sum(p.area_ha for p in new_plots)
     area_exceeded = prop.total_area_ha > 0 and total_plots_ha > prop.total_area_ha
@@ -26,7 +26,9 @@ def _attach_spatial_warnings(
         if boundary_shape is not None:
             plot_shape = shape(plot.geometry_geojson)
             if not boundary_shape.covers(plot_shape):
-                warnings.append("Talhão fora ou parcialmente fora do perímetro da fazenda.")
+                raise InvalidPlotGeometryError(
+                    "O talhão deve estar contido dentro do perímetro da propriedade."
+                )
         if area_exceeded:
             warnings.append(
                 f"Soma dos talhões ({total_plots_ha:.2f} ha) excede a área declarada "
