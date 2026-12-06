@@ -93,6 +93,15 @@ export function PlotMapEditor({
 
     const bounds = L.latLngBounds([]);
     for (const plot of plots) {
+      const popupEl = document.createElement("div");
+      const titleEl = document.createElement("strong");
+      titleEl.textContent = plot.name;
+      popupEl.appendChild(titleEl);
+      popupEl.appendChild(document.createElement("br"));
+      popupEl.appendChild(document.createTextNode(`Área: ${plot.area_ha.toFixed(2)} ha`));
+      popupEl.appendChild(document.createElement("br"));
+      popupEl.appendChild(document.createTextNode(`Origem: ${plot.input_source}`));
+
       const geo = L.geoJSON(plot.geometry, {
         style: {
           color: "#10b981",
@@ -100,9 +109,7 @@ export function PlotMapEditor({
           fillColor: "#10b981",
           fillOpacity: 0.25,
         },
-      }).bindPopup(
-        `<strong>${plot.name}</strong><br/>Área: ${plot.area_ha.toFixed(2)} ha<br/>Origem: ${plot.input_source}`,
-      );
+      }).bindPopup(popupEl);
       geo.addTo(layer);
       bounds.extend(geo.getBounds());
     }

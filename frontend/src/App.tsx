@@ -30,10 +30,13 @@ export function App() {
     setSelectedPropertyId((prev) => prev ?? list[0]?.id ?? null);
   }, []);
 
-  const loadPlots = useCallback(async (authToken: string, propertyId: string) => {
-    const list = await listPlots(authToken, propertyId);
-    setPlots(list);
-  }, []);
+  const loadPlots = useCallback(
+    async (authToken: string, propertyId: string, signal?: AbortSignal) => {
+      const list = await listPlots(authToken, propertyId, signal);
+      setPlots(list);
+    },
+    [],
+  );
 
   useEffect(() => {
     if (!token) return;
@@ -48,7 +51,12 @@ export function App() {
       setPlots([]);
       return;
     }
-    loadPlots(token, selectedPropertyId).catch(() => setPlots([]));
+    const controller = new AbortController();
+    loadPlots(token, selectedPropertyId, controller.signal).catch((err: unknown) => {
+      if (err instanceof DOMException && err.name === "AbortError") return;
+      setPlots([]);
+    });
+    return () => controller.abort();
   }, [token, selectedPropertyId, loadPlots]);
 
   function handleAuthenticated(newToken: string) {
@@ -120,6 +128,7 @@ export function App() {
 
         {selectedProperty ? (
           <PlotMapEditor
+            key={selectedProperty.id}
             token={token}
             property={selectedProperty}
             plots={plots}

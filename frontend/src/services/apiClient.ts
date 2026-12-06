@@ -67,8 +67,12 @@ export function createProperty(
   );
 }
 
-export function listPlots(token: string, propertyId: string): Promise<Plot[]> {
-  return requestJson(`/api/v1/properties/${propertyId}/plots`, {}, token);
+export function listPlots(
+  token: string,
+  propertyId: string,
+  signal?: AbortSignal,
+): Promise<Plot[]> {
+  return requestJson(`/api/v1/properties/${propertyId}/plots`, { signal }, token);
 }
 
 export function createDrawnPlot(
