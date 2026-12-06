@@ -80,7 +80,7 @@ export function PropertiesSidebar({
         onUnauthorized();
         return;
       }
-      setError(err instanceof Error ? err.message : "Erro ao criar fazenda.");
+      setError(err instanceof Error ? err.message : "Erro ao criar propriedade.");
     } finally {
       setCreating(false);
     }
