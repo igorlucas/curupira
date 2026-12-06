@@ -7,7 +7,7 @@ interface PropertiesSidebarProps {
   properties: Property[];
   selectedPropertyId: string | null;
   onSelect: (id: string) => void;
-  onCreated: (prop: Property) => void;
+  onCreated: (prop: Property, requestToken: string) => void;
 }
 
 export function PropertiesSidebar({
@@ -33,7 +33,7 @@ export function PropertiesSidebar({
       });
       setName("");
       setAreaHa("");
-      onCreated(created);
+      onCreated(created, token);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Erro ao criar fazenda.");
     } finally {

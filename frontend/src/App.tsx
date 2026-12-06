@@ -55,20 +55,27 @@ export function App() {
     [],
   );
 
+  const handleLogout = useCallback(() => {
+    localStorage.removeItem(TOKEN_STORAGE_KEY);
+    setToken(null);
+    setProperties([]);
+    setSelectedPropertyId(null);
+    setPlots([]);
+  }, []);
+
   useEffect(() => {
     if (!token) return;
     let active = true;
     loadProperties(token).catch((err: unknown) => {
       if (!active) return;
       if (err instanceof ApiError && err.status === 401) {
-        localStorage.removeItem(TOKEN_STORAGE_KEY);
-        setToken(null);
+        handleLogout();
       }
     });
     return () => {
       active = false;
     };
-  }, [token, loadProperties]);
+  }, [token, loadProperties, handleLogout]);
 
   useEffect(() => {
     if (!token || !selectedPropertyId) {
@@ -78,22 +85,18 @@ export function App() {
     const controller = new AbortController();
     loadPlots(token, selectedPropertyId, controller.signal).catch((err: unknown) => {
       if (err instanceof DOMException && err.name === "AbortError") return;
+      if (err instanceof ApiError && err.status === 401) {
+        handleLogout();
+        return;
+      }
       setPlots([]);
     });
     return () => controller.abort();
-  }, [token, selectedPropertyId, loadPlots]);
+  }, [token, selectedPropertyId, loadPlots, handleLogout]);
 
   function handleAuthenticated(newToken: string) {
     localStorage.setItem(TOKEN_STORAGE_KEY, newToken);
     setToken(newToken);
-  }
-
-  function handleLogout() {
-    localStorage.removeItem(TOKEN_STORAGE_KEY);
-    setToken(null);
-    setProperties([]);
-    setSelectedPropertyId(null);
-    setPlots([]);
   }
 
   const selectedProperty =
@@ -144,7 +147,8 @@ export function App() {
           properties={properties}
           selectedPropertyId={selectedPropertyId}
           onSelect={setSelectedPropertyId}
-          onCreated={(created) => {
+          onCreated={(created, requestToken) => {
+            if (tokenRef.current !== requestToken) return;
             setProperties((prev) => [created, ...prev]);
             setSelectedPropertyId(created.id);
           }}
