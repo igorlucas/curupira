@@ -123,11 +123,19 @@ def test_update_property_blocks_manual_area_when_boundary_exists() -> None:
             property_id=prop.id, user_id=user_id, total_area_ha=999.0
         )
 
-    # Atualização conjunta de boundary + área continua permitida
+    with pytest.raises(InvalidPropertyDataError):
+        UpdatePropertyUseCase(repo, audit).execute(
+            property_id=prop.id,
+            user_id=user_id,
+            total_area_ha=999.0,
+            boundary_geojson=boundary,
+        )
+
+    # Atualização conjunta de boundary + área compatível com o perímetro é permitida
     updated = UpdatePropertyUseCase(repo, audit).execute(
         property_id=prop.id,
         user_id=user_id,
-        total_area_ha=120.0,
+        total_area_ha=60.1,
         boundary_geojson=boundary,
     )
-    assert updated.total_area_ha == 120.0
+    assert updated.total_area_ha == 60.1

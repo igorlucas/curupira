@@ -1,3 +1,4 @@
+import math
 from typing import Any
 from uuid import UUID
 
@@ -100,6 +101,15 @@ class UpdatePropertyUseCase:
                 "Área de propriedade com perímetro definido não pode ser editada manualmente."
             )
 
+        if resulting_boundary is not None and total_area_ha is not UNSET:
+            computed_area_ha = _calculate_geojson_area_ha(resulting_boundary)
+            if computed_area_ha is not None:
+                tolerance_ha = max(0.5, computed_area_ha * 0.05)
+                if abs(float(total_area_ha) - computed_area_ha) > tolerance_ha:
+                    raise InvalidPropertyDataError(
+                        "Área informada não corresponde à área do perímetro definido."
+                    )
+
         updated = Property(
             id=existing.id,
             user_id=existing.user_id,
@@ -133,3 +143,46 @@ class DeletePropertyUseCase:
         self._audit_repo.record(
             AuditLogEntry(user_id=user_id, action="PROPERTY_DELETED", resource_type="PROPERTY")
         )
+
+
+_EARTH_RADIUS_M = 6378137.0
+
+
+def _ring_area_m2(coords: list[list[float]]) -> float:
+    """Calcula a área geodésica aproximada (m²) de um anel GeoJSON (Chamberlain & Duquette)."""
+    if len(coords) < 3:
+        return 0.0
+    total = 0.0
+    n = len(coords)
+    for i in range(n):
+        lon1, lat1 = coords[i][0], coords[i][1]
+        lon2, lat2 = coords[(i + 1) % n][0], coords[(i + 1) % n][1]
+        total += math.radians(lon2 - lon1) * (
+            2.0 + math.sin(math.radians(lat1)) + math.sin(math.radians(lat2))
+        )
+    return abs(total * _EARTH_RADIUS_M * _EARTH_RADIUS_M / 2.0)
+
+
+def _polygon_area_m2(rings: list[list[list[float]]]) -> float:
+    if not rings:
+        return 0.0
+    area = _ring_area_m2(rings[0])
+    for hole in rings[1:]:
+        area -= _ring_area_m2(hole)
+    return max(0.0, area)
+
+
+def _calculate_geojson_area_ha(geojson: dict[str, Any]) -> float | None:
+    """Retorna a área em hectares de um GeoJSON Polygon/MultiPolygon/Feature, ou None."""
+    geom = geojson.get("geometry") if geojson.get("type") == "Feature" else geojson
+    if not isinstance(geom, dict):
+        return None
+    geom_type = geom.get("type")
+    coords = geom.get("coordinates")
+    if not isinstance(coords, list):
+        return None
+    if geom_type == "Polygon":
+        return _polygon_area_m2(coords) / 10_000.0
+    if geom_type == "MultiPolygon":
+        return sum(_polygon_area_m2(poly) for poly in coords) / 10_000.0
+    return None
