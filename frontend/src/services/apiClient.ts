@@ -2,6 +2,16 @@ import type { HealthResponse, Plot, Property, TokenResponse } from "../types/api
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000";
 
+export class ApiError extends Error {
+  status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
 async function requestJson<T>(
   path: string,
   options: RequestInit = {},
@@ -24,7 +34,7 @@ async function requestJson<T>(
     } catch {
       // ignora corpo não-JSON
     }
-    throw new Error(detail);
+    throw new ApiError(detail, response.status);
   }
   return (await response.json()) as T;
 }

@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AuthPanel } from "./features/auth/AuthPanel";
 import { PlotMapEditor } from "./features/map/PlotMapEditor";
 import { PropertiesSidebar } from "./features/properties/PropertiesSidebar";
-import { fetchApiHealth, listPlots, listProperties } from "./services/apiClient";
+import { ApiError, fetchApiHealth, listPlots, listProperties } from "./services/apiClient";
 import type { HealthResponse, Plot, Property } from "./types/api";
 
 const TOKEN_STORAGE_KEY = "curupira_access_token";
@@ -15,6 +15,8 @@ export function App() {
   const [properties, setProperties] = useState<Property[]>([]);
   const [selectedPropertyId, setSelectedPropertyId] = useState<string | null>(null);
   const [plots, setPlots] = useState<Plot[]>([]);
+  const selectedPropertyIdRef = useRef<string | null>(null);
+  selectedPropertyIdRef.current = selectedPropertyId;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -26,24 +28,37 @@ export function App() {
 
   const loadProperties = useCallback(async (authToken: string) => {
     const list = await listProperties(authToken);
-    setProperties(list);
+    setProperties((prev) => {
+      const serverIds = new Set(list.map((p) => p.id));
+      const localOnly = prev.filter((p) => !serverIds.has(p.id));
+      return [...localOnly, ...list];
+    });
     setSelectedPropertyId((prev) => prev ?? list[0]?.id ?? null);
   }, []);
 
   const loadPlots = useCallback(
     async (authToken: string, propertyId: string, signal?: AbortSignal) => {
       const list = await listPlots(authToken, propertyId, signal);
-      setPlots(list);
+      if (selectedPropertyIdRef.current === propertyId) {
+        setPlots(list);
+      }
     },
     [],
   );
 
   useEffect(() => {
     if (!token) return;
-    loadProperties(token).catch(() => {
-      localStorage.removeItem(TOKEN_STORAGE_KEY);
-      setToken(null);
+    let active = true;
+    loadProperties(token).catch((err: unknown) => {
+      if (!active) return;
+      if (err instanceof ApiError && err.status === 401) {
+        localStorage.removeItem(TOKEN_STORAGE_KEY);
+        setToken(null);
+      }
     });
+    return () => {
+      active = false;
+    };
   }, [token, loadProperties]);
 
   useEffect(() => {
