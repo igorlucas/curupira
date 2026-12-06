@@ -65,6 +65,18 @@ export function loginUser(payload: { email: string; password: string }): Promise
   });
 }
 
+export function submitAccessRequest(payload: {
+  name: string;
+  email: string;
+  organization?: string;
+  interest: string;
+}): Promise<{ id: string; status: string }> {
+  return requestJson("/api/v1/access-requests", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
 export function fetchMyProfile(token: string): Promise<UserProfile> {
   return requestJson("/api/v1/auth/me", {}, token);
 }

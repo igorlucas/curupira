@@ -1,153 +1,201 @@
 import { type FormEvent, useState } from "react";
-import { loginUser, registerUser } from "../../services/apiClient";
+import { loginUser, submitAccessRequest } from "../../services/apiClient";
 
 interface AuthPanelProps {
   onAuthenticated: (token: string) => void;
 }
 
 export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
-  const [mode, setMode] = useState<"login" | "register">("login");
+  const [mode, setMode] = useState<"login" | "request">("login");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [lgpdConsent, setLgpdConsent] = useState(false);
+  const [organization, setOrganization] = useState("");
+  const [interest, setInterest] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [requestSent, setRequestSent] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
-    setLoading(true);
+    setSubmitting(true);
     try {
-      if (mode === "register") {
-        await registerUser({ name, email, password, lgpd_consent: lgpdConsent });
+      if (mode === "request") {
+        await submitAccessRequest({
+          name,
+          email,
+          organization: organization.trim() || undefined,
+          interest,
+        });
+        setRequestSent(true);
+        setName("");
+        setOrganization("");
+        setInterest("");
+        return;
       }
-      const tokenRes = await loginUser({ email, password });
-      onAuthenticated(tokenRes.access_token);
+
+      const auth = await loginUser({ email, password });
+      onAuthenticated(auth.access_token);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Falha na autenticação.");
+      setError(err instanceof Error ? err.message : "Falha ao processar solicitação.");
     } finally {
-      setLoading(false);
+      setSubmitting(false);
     }
   }
 
   return (
-    <section className="max-w-md w-full rounded-2xl border border-emerald-800/60 bg-slate-900/90 p-8 shadow-xl">
-      <span className="inline-flex items-center rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-300 ring-1 ring-emerald-500/30">
-        Curupira • Silvicultura Inteligente
-      </span>
-      <h1 className="mt-4 text-2xl font-bold text-white">
-        {mode === "login" ? "Acessar Plataforma" : "Criar Conta"}
-      </h1>
-      <p className="mt-1 text-sm text-slate-400">
-        {mode === "login"
-          ? "Entre com suas credenciais para gerenciar propriedades e talhões."
-          : "Cadastre-se com aceite explícito da política de privacidade (LGPD)."}
-      </p>
+    <div className="w-full max-w-md rounded-2xl border border-emerald-900/50 bg-slate-900/80 p-8 shadow-2xl">
+      <div className="mb-6">
+        <span className="inline-block rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-medium text-emerald-400">
+          Curupira • Silvicultura Inteligente
+        </span>
+        <h1 className="mt-3 text-2xl font-bold text-white">
+          {mode === "login" ? "Acessar Plataforma" : "Solicitar Acesso"}
+        </h1>
+        <p className="mt-1 text-sm text-slate-400">
+          {mode === "login"
+            ? "Entre com suas credenciais para gerenciar propriedades e talhões."
+            : "Informe seus dados e interesse de uso. O administrador entrará em contato para liberar suas credenciais."}
+        </p>
+      </div>
 
-      <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-        {mode === "register" && (
+      {mode === "request" && requestSent ? (
+        <div className="space-y-4">
+          <div className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 p-4 text-sm text-emerald-200">
+            Solicitação enviada! O administrador entrará em contato para liberar suas credenciais de
+            acesso.
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setRequestSent(false);
+              setMode("login");
+            }}
+            className="w-full rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-500 cursor-pointer"
+          >
+            Voltar para o login
+          </button>
+        </div>
+      ) : (
+        <form onSubmit={handleSubmit} className="space-y-4">
+          {mode === "request" && (
+            <div>
+              <label className="block text-xs font-medium text-slate-300 mb-1">Nome completo</label>
+              <input
+                type="text"
+                required
+                minLength={2}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Ex.: Igor Silva"
+                className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-emerald-500 focus:outline-none"
+              />
+            </div>
+          )}
+
           <div>
-            <label htmlFor="auth-name" className="block text-xs font-medium text-slate-300">
-              Nome completo
-            </label>
+            <label className="block text-xs font-medium text-slate-300 mb-1">E-mail</label>
             <input
-              id="auth-name"
-              type="text"
+              type="email"
               required
-              minLength={2}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-emerald-500 focus:outline-none"
-              placeholder="Ex.: Igor Silva"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="voce@empresa.com.br"
+              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-emerald-500 focus:outline-none"
             />
           </div>
-        )}
 
-        <div>
-          <label htmlFor="auth-email" className="block text-xs font-medium text-slate-300">
-            E-mail
-          </label>
-          <input
-            id="auth-email"
-            type="email"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-emerald-500 focus:outline-none"
-            placeholder="gestor@propriedade.com"
-          />
-        </div>
+          {mode === "login" ? (
+            <div>
+              <label className="block text-xs font-medium text-slate-300 mb-1">Senha</label>
+              <input
+                type="password"
+                required
+                minLength={8}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Mínimo 8 caracteres"
+                className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-emerald-500 focus:outline-none"
+              />
+            </div>
+          ) : (
+            <>
+              <div>
+                <label className="block text-xs font-medium text-slate-300 mb-1">
+                  Empresa / Telefone (opcional)
+                </label>
+                <input
+                  type="text"
+                  maxLength={180}
+                  value={organization}
+                  onChange={(e) => setOrganization(e.target.value)}
+                  placeholder="Ex.: Fazenda Cassol • (69) 99999-9999"
+                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-emerald-500 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-300 mb-1">
+                  Interesse de uso
+                </label>
+                <textarea
+                  required
+                  minLength={5}
+                  maxLength={1000}
+                  rows={3}
+                  value={interest}
+                  onChange={(e) => setInterest(e.target.value)}
+                  placeholder="Conte brevemente sobre sua área florestal e como pretende usar o Curupira."
+                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-emerald-500 focus:outline-none"
+                />
+              </div>
+            </>
+          )}
 
-        <div>
-          <label htmlFor="auth-password" className="block text-xs font-medium text-slate-300">
-            Senha
-          </label>
-          <input
-            id="auth-password"
-            type="password"
-            required
-            minLength={8}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-emerald-500 focus:outline-none"
-            placeholder="Mínimo 8 caracteres"
-          />
-        </div>
+          {error && (
+            <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 p-2.5 text-xs text-rose-300">
+              {error}
+            </div>
+          )}
 
-        {mode === "register" && (
-          <label className="flex items-start gap-2 text-xs text-slate-300 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={lgpdConsent}
-              onChange={(e) => setLgpdConsent(e.target.checked)}
-              className="mt-0.5 rounded border-slate-700 bg-slate-950 text-emerald-500"
-            />
-            <span>
-              Concordo com a Política de Privacidade e tratamento dos meus dados conforme a{" "}
-              <strong>LGPD</strong>.
-            </span>
-          </label>
-        )}
-
-        {error && (
-          <p className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
-            {error}
-          </p>
-        )}
-
-        <button
-          type="submit"
-          disabled={loading}
-          className="w-full rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-500 disabled:opacity-50 transition-colors cursor-pointer"
-        >
-          {loading ? "Processando..." : mode === "login" ? "Entrar" : "Cadastrar e Entrar"}
-        </button>
-      </form>
+          <button
+            type="submit"
+            disabled={submitting}
+            className="w-full rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-500 disabled:opacity-50 cursor-pointer"
+          >
+            {submitting
+              ? "Enviando..."
+              : mode === "login"
+                ? "Entrar"
+                : "Enviar Solicitação"}
+          </button>
+        </form>
+      )}
 
       <div className="mt-5 text-center text-xs text-slate-400">
         {mode === "login" ? (
           <>
-            Não tem conta?{" "}
+            Não tem acesso?{" "}
             <button
               type="button"
               onClick={() => {
-                setMode("register");
                 setError(null);
+                setRequestSent(false);
+                setMode("request");
               }}
               className="font-semibold text-emerald-400 hover:underline cursor-pointer"
             >
-              Criar conta
+              Solicitar acesso
             </button>
           </>
         ) : (
           <>
-            Já possui conta?{" "}
+            Já possui credenciais?{" "}
             <button
               type="button"
               onClick={() => {
-                setMode("login");
                 setError(null);
+                setMode("login");
               }}
               className="font-semibold text-emerald-400 hover:underline cursor-pointer"
             >
@@ -156,6 +204,6 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
           </>
         )}
       </div>
-    </section>
+    </div>
   );
 }
