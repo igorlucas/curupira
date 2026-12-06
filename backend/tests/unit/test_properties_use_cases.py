@@ -8,6 +8,7 @@ from app.application.use_cases.properties import (
     GetPropertyUseCase,
     ListPropertiesUseCase,
     UpdatePropertyUseCase,
+    _calculate_geojson_area_ha,
 )
 from app.domain.property import InvalidPropertyDataError, Property, PropertyNotFoundError
 from app.domain.user import AuditLogEntry
@@ -101,3 +102,42 @@ def test_crud_enforces_user_isolation() -> None:
 
     DeletePropertyUseCase(repo, audit).execute(prop.id, user_a)
     assert len(ListPropertiesUseCase(repo).execute(user_a)) == 0
+
+
+def test_update_property_blocks_manual_area_when_boundary_exists() -> None:
+    repo = InMemoryPropertyRepo()
+    audit = InMemoryAuditRepo()
+    user_id = uuid4()
+    boundary = {
+        "type": "Polygon",
+        "coordinates": [[[-60.15, -12.8], [-60.14, -12.8], [-60.14, -12.79], [-60.15, -12.8]]],
+    }
+    prop = CreatePropertyUseCase(repo, audit).execute(
+        user_id=user_id,
+        name="Fazenda Perímetro",
+        total_area_ha=100.0,
+        boundary_geojson=boundary,
+    )
+
+    with pytest.raises(InvalidPropertyDataError):
+        UpdatePropertyUseCase(repo, audit).execute(
+            property_id=prop.id, user_id=user_id, total_area_ha=999.0
+        )
+
+    with pytest.raises(InvalidPropertyDataError):
+        UpdatePropertyUseCase(repo, audit).execute(
+            property_id=prop.id,
+            user_id=user_id,
+            total_area_ha=999.0,
+            boundary_geojson=boundary,
+        )
+
+    # Atualização conjunta de boundary + área compatível com o perímetro é permitida
+    expected_ha = round(_calculate_geojson_area_ha(boundary) or 0.0, 2)
+    updated = UpdatePropertyUseCase(repo, audit).execute(
+        property_id=prop.id,
+        user_id=user_id,
+        total_area_ha=expected_ha,
+        boundary_geojson=boundary,
+    )
+    assert updated.total_area_ha == expected_ha
