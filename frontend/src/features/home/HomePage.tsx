@@ -29,15 +29,15 @@ export function HomePage({ health, onEnter }: HomePageProps) {
       <main className="flex-1 flex flex-col justify-center px-6 py-14">
         <div className="mx-auto max-w-5xl w-full space-y-12">
           <section className="text-center space-y-5 max-w-3xl mx-auto">
-            <span className="inline-block rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-[11px] font-medium text-emerald-300">
-              Monitoramento Florestal Inteligente
-            </span>
+            <p className="text-sm font-medium text-emerald-400">
+              Curupira - Monitoramento Florestal Inteligente
+            </p>
             <h1 className="text-3xl sm:text-5xl font-bold tracking-tight text-white">
               Gestão geoespacial de propriedades e talhões florestais
             </h1>
             <p className="text-sm sm:text-base text-slate-400 leading-relaxed">
-              Cadastre propriedades rurais, delimite perímetros no mapa, importe talhões em
-              GeoJSON, KML ou Shapefile e mantenha seus dados protegidos com conformidade LGPD.
+              Cadastre propriedades rurais, delimite perímetros no mapa e importe talhões em
+              GeoJSON, KML ou Shapefile.
             </p>
             <div className="pt-2 flex justify-center">
               <button
