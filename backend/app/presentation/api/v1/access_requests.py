@@ -3,7 +3,7 @@ from typing import Annotated
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, status
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, field_validator
 from sqlalchemy.orm import Session
 
 from app.infrastructure.database.models import AccessRequestModel
@@ -17,6 +17,19 @@ class AccessRequestCreate(BaseModel):
     email: EmailStr
     organization: str | None = Field(default=None, max_length=180)
     interest: str = Field(min_length=5, max_length=1000)
+
+    @field_validator("name", "interest", mode="before")
+    @classmethod
+    def _strip_required(cls, v: object) -> object:
+        return v.strip() if isinstance(v, str) else v
+
+    @field_validator("organization", mode="before")
+    @classmethod
+    def _normalize_org(cls, v: object) -> object:
+        if isinstance(v, str):
+            stripped = v.strip()
+            return stripped if stripped else None
+        return v
 
 
 class AccessRequestResponse(BaseModel):
