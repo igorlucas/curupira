@@ -40,6 +40,15 @@ class PostgresUserRepository:
         self._session.refresh(model)
         return self._to_domain(model)
 
+    def update_name(self, user_id: UUID, name: str) -> User | None:
+        row = self._session.get(UserModel, user_id)
+        if row is None:
+            return None
+        row.name = name
+        self._session.commit()
+        self._session.refresh(row)
+        return self._to_domain(row)
+
     def delete_by_id(self, user_id: UUID) -> bool:
         row = self._session.get(UserModel, user_id)
         if row is None:

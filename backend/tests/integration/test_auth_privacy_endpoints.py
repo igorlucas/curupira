@@ -21,6 +21,13 @@ class FakeUserRepo:
         self._users[user.id] = user
         return user
 
+    def update_name(self, user_id: UUID, name: str) -> User | None:
+        user = self._users.get(user_id)
+        if user is None:
+            return None
+        user.name = name
+        return user
+
     def delete_by_id(self, user_id: UUID) -> bool:
         return self._users.pop(user_id, None) is not None
 
@@ -85,6 +92,19 @@ def test_full_auth_and_lgpd_lifecycle() -> None:
     r_export = client.get("/api/v1/privacy/export", headers=headers)
     assert r_export.status_code == 200
     assert r_export.json()["user"]["email"] == "carlos@fazenda.com"
+
+    # Leitura e atualização de perfil (/auth/me)
+    r_me = client.get("/api/v1/auth/me", headers=headers)
+    assert r_me.status_code == 200
+    assert r_me.json()["name"] == "Carlos"
+
+    r_patch_me = client.patch(
+        "/api/v1/auth/me",
+        headers=headers,
+        json={"name": "Carlos Silva"},
+    )
+    assert r_patch_me.status_code == 200
+    assert r_patch_me.json()["name"] == "Carlos Silva"
 
     # Exclusão LGPD
     r_del = client.delete("/api/v1/privacy/account", headers=headers)

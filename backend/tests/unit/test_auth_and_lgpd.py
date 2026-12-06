@@ -33,6 +33,13 @@ class InMemoryUserRepo:
         self._users[user.id] = user
         return user
 
+    def update_name(self, user_id: UUID, name: str) -> User | None:
+        user = self._users.get(user_id)
+        if user is None:
+            return None
+        user.name = name
+        return user
+
     def delete_by_id(self, user_id: UUID) -> bool:
         return self._users.pop(user_id, None) is not None
 
