@@ -104,8 +104,7 @@ class UpdatePropertyUseCase:
         if resulting_boundary is not None and total_area_ha is not UNSET:
             computed_area_ha = _calculate_geojson_area_ha(resulting_boundary)
             if computed_area_ha is not None:
-                tolerance_ha = max(0.5, computed_area_ha * 0.05)
-                if abs(float(total_area_ha) - computed_area_ha) > tolerance_ha:
+                if abs(float(total_area_ha) - computed_area_ha) > 0.05:
                     raise InvalidPropertyDataError(
                         "Área informada não corresponde à área do perímetro definido."
                     )

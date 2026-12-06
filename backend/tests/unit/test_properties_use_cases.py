@@ -8,6 +8,7 @@ from app.application.use_cases.properties import (
     GetPropertyUseCase,
     ListPropertiesUseCase,
     UpdatePropertyUseCase,
+    _calculate_geojson_area_ha,
 )
 from app.domain.property import InvalidPropertyDataError, Property, PropertyNotFoundError
 from app.domain.user import AuditLogEntry
@@ -132,10 +133,11 @@ def test_update_property_blocks_manual_area_when_boundary_exists() -> None:
         )
 
     # Atualização conjunta de boundary + área compatível com o perímetro é permitida
+    expected_ha = round(_calculate_geojson_area_ha(boundary) or 0.0, 2)
     updated = UpdatePropertyUseCase(repo, audit).execute(
         property_id=prop.id,
         user_id=user_id,
-        total_area_ha=60.1,
+        total_area_ha=expected_ha,
         boundary_geojson=boundary,
     )
-    assert updated.total_area_ha == 60.1
+    assert updated.total_area_ha == expected_ha
