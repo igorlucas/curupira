@@ -149,3 +149,17 @@ As issues abaixo representam o plano completo de execução para importação/ca
 | :--- | :--- | :--- | :--- |
 | **#15** | Testes end-to-end com polígonos reais e calibração de limiares de nuvem/alerta | `test`, `Geo/Satélite`, `P1` | Validação com propriedade real de silvicultura verificando tempo de processamento, aderência dos alertas e legibilidade do PDF. |
 | **#16** | Revisão de segurança, checklist LGPD e guia de deploy econômico | `chore`, `Infra/LGPD`, `P1` | Revisão de headers HTTPS, isolamento por `user_id`, auditoria LGPD e documentação de deploy em VPS open source de baixo custo. |
+
+---
+
+## 5. Status Atual de Execução (Marco 1 Concluído)
+
+- **Marco 1 — Concluído:** Infraestrutura Docker (`postgres` + PostGIS, `backend`, `frontend`), autenticação/perfil/privacidade, CRUD completo de propriedades (com perímetro GeoJSON e cálculo automático de área) e CRUD + importação (`GeoJSON`, `KML`, `Shapefile .zip`) de talhões com restrição espacial pelo perímetro.
+- **Marcos 2 a 5 — Pendentes:** Pipeline Sentinel-2/nuvens, indicadores/alertas/dashboard, relatórios IA/PDF e hardening de produção.
+
+### Endpoints Implementados na API v1
+- **Saúde:** `GET /api/v1/health`
+- **Autenticação & Perfil:** `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `GET /api/v1/auth/me`, `PATCH /api/v1/auth/me`
+- **Privacidade (LGPD):** `GET /api/v1/privacy/export`, `DELETE /api/v1/privacy/account`
+- **Propriedades:** `POST /api/v1/properties`, `GET /api/v1/properties`, `GET /api/v1/properties/{property_id}`, `PATCH /api/v1/properties/{property_id}`, `DELETE /api/v1/properties/{property_id}`
+- **Talhões:** `POST /api/v1/properties/{property_id}/plots/import`, `POST /api/v1/properties/{property_id}/plots`, `GET /api/v1/properties/{property_id}/plots`, `PATCH /api/v1/properties/{property_id}/plots/{plot_id}`, `DELETE /api/v1/properties/{property_id}/plots/{plot_id}`

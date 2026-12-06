@@ -76,3 +76,10 @@ Ao iniciar a **Issue #1**, o scaffold já nascerá preparado para esse modelo h�
 - **Backend:** `pytest`, `pytest-cov`, `pytest-bdd`, `ruff`, `alembic` + estrutura `domain / application / infrastructure / presentation`.
 - **Frontend:** `Vitest` + `@testing-library/react` + TypeScript strict + ESLint.
 - **DevOps local & CI:** `Dockerfile` (backend/frontend), `docker-compose.yml` com PostGIS e `.github/workflows/ci.yml` validando lint, testes unitários/BDD e build a cada PR no GitHub Flow.
+
+---
+
+## 4. Estado Atual de Validação (Marco 1)
+
+- **Backend:** `ruff check .` sem erros e **37 testes automatizados** (`pytest -v`) cobrindo unidade, integração e cenários BDD (`auth`, `privacy`, `health`, `properties`, `plots` e parsers geoespaciais).
+- **Frontend:** Build de produção (`tsc -b && vite build`) validado via container Docker (`curupira-frontend`).

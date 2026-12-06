@@ -402,3 +402,21 @@ sequenceDiagram
    - Senhas com hash **Argon2** ou **bcrypt**; comunicação exclusiva via **HTTPS/TLS**.
    - Controle de acesso estrito por `user_id` em todas as consultas de propriedades, talhões, alertas e PDFs.
    - Logs de auditoria (`AUDIT_LOG`) para login, alterações cadastrais, exportações e exclusões.
+
+---
+
+## 5. Regras de Negócio Consolidadas no Marco 1
+
+Durante a entrega do **Marco 1**, as seguintes regras foram consolidadas entre backend e frontend:
+
+1. **Área da Propriedade Derivada do Perímetro:**
+   - Na criação da propriedade, o formulário solicita apenas o nome e o perímetro GeoJSON opcional; quando o perímetro é informado com `total_area_ha == 0`, o backend calcula a área geodésica automaticamente.
+   - Propriedades com perímetro definido (`boundary`) bloqueiam edição manual de `total_area_ha` (tanto na UI quanto no servidor), exigindo correspondência de até `0.05 ha` com o perímetro informado.
+2. **Restrição Espacial de Talhões:**
+   - Quando a propriedade já possui perímetro definido, a criação (desenho), importação (`GeoJSON`, `KML`, `Shapefile .zip`) e edição geométrica de talhões fora do perímetro são bloqueadas com HTTP `422`.
+   - A listagem de talhões existentes permanece não-bloqueante, exibindo apenas aviso caso um talhão já salvo fique fora após redimensionamento do perímetro.
+3. **Ciclo Completo de Propriedades e Talhões na UI:**
+   - Propriedades suportam criação, seleção, edição (nome/perímetro) e exclusão com confirmação inline.
+   - Talhões suportam desenho no mapa (com validação de nome ao clicar em **Salvar Talhão**), importação em lote, edição de nome, exclusão com confirmação e destaque/popup no mapa ao clicar na lista.
+4. **Conta e Privacidade (LGPD):**
+   - Tela dedicada de Conta (`Minha Conta`) com edição de perfil (mínimo 2 caracteres após `strip()`), exportação de dados do titular e exclusão de conta.
