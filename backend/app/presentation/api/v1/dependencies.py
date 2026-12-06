@@ -14,7 +14,9 @@ from app.application.ports.auth_ports import (
     TokenServicePort,
     UserRepositoryPort,
 )
+from app.application.ports.property_port import PropertyRepositoryPort
 from app.infrastructure.config.settings import Settings, get_settings
+from app.infrastructure.database.property_repository import PostgresPropertyRepository
 from app.infrastructure.database.user_repository import (
     PostgresAuditLogRepository,
     PostgresUserRepository,
@@ -48,6 +50,12 @@ def get_user_repo(session: Annotated[Session, Depends(get_db_session)]) -> UserR
 
 def get_audit_repo(session: Annotated[Session, Depends(get_db_session)]) -> AuditLogPort:
     return PostgresAuditLogRepository(session)
+
+
+def get_property_repo(
+    session: Annotated[Session, Depends(get_db_session)],
+) -> PropertyRepositoryPort:
+    return PostgresPropertyRepository(session)
 
 
 def get_password_hasher() -> PasswordHasherPort:
