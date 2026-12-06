@@ -104,6 +104,16 @@ export function App() {
     setToken(newToken);
   }
 
+  useEffect(() => {
+    if (properties.length === 0) {
+      if (selectedPropertyId !== null) setSelectedPropertyId(null);
+      return;
+    }
+    if (!selectedPropertyId || !properties.some((p) => p.id === selectedPropertyId)) {
+      setSelectedPropertyId(properties[0].id);
+    }
+  }, [properties, selectedPropertyId]);
+
   const selectedProperty =
     properties.find((prop) => prop.id === selectedPropertyId) ?? null;
 
@@ -190,6 +200,11 @@ export function App() {
               onUpdated={(updated, requestToken) => {
                 if (tokenRef.current !== requestToken) return;
                 setProperties((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
+              }}
+              onDeleted={(deletedId, requestToken) => {
+                if (tokenRef.current !== requestToken) return;
+                setProperties((prev) => prev.filter((p) => p.id !== deletedId));
+                setSelectedPropertyId((currentId) => (currentId === deletedId ? null : currentId));
               }}
             />
 

@@ -128,6 +128,10 @@ export function updateProperty(
   );
 }
 
+export function deleteProperty(token: string, propertyId: string): Promise<void> {
+  return requestJson(`/api/v1/properties/${propertyId}`, { method: "DELETE" }, token);
+}
+
 export function listPlots(
   token: string,
   propertyId: string,
