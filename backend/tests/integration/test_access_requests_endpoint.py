@@ -4,12 +4,20 @@ from app.main import create_app
 from app.presentation.api.v1.dependencies import get_db_session
 
 
+class _FakeScalars:
+    def __init__(self, item: object | None) -> None:
+        self._item = item
+
+    def first(self) -> object | None:
+        return self._item
+
+
 class _FakeResult:
     def __init__(self, item: object | None) -> None:
         self._item = item
 
-    def scalar_one_or_none(self) -> object | None:
-        return self._item
+    def scalars(self) -> _FakeScalars:
+        return _FakeScalars(self._item)
 
 
 class _FakeSession:

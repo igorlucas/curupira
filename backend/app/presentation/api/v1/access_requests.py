@@ -5,6 +5,7 @@ from uuid import UUID, uuid4
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, EmailStr, Field, field_validator
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.infrastructure.database.models import AccessRequestModel
@@ -56,12 +57,16 @@ def create_access_request(
     db: Annotated[Session, Depends(get_db_session)],
 ) -> AccessRequestResponse:
     normalized_email = payload.email.lower()
-    existing = db.execute(
-        select(AccessRequestModel).where(
-            AccessRequestModel.email == normalized_email,
-            AccessRequestModel.status == "pending",
+    existing = (
+        db.execute(
+            select(AccessRequestModel).where(
+                AccessRequestModel.email == normalized_email,
+                AccessRequestModel.status == "pending",
+            )
         )
-    ).scalar_one_or_none()
+        .scalars()
+        .first()
+    )
     if existing is not None:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -80,7 +85,14 @@ def create_access_request(
         created_at=now,
     )
     db.add(model)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Já existe uma solicitação de acesso pendente para este e-mail.",
+        ) from exc
     return AccessRequestResponse(
         id=model.id,
         name=model.name,
