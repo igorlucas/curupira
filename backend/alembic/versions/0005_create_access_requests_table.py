@@ -5,7 +5,7 @@ from sqlalchemy.dialects import postgresql
 
 from alembic import op
 
-revision = "0005_create_access_requests_table"
+revision = "0005_access_requests"
 down_revision = "0004_property_boundary"
 branch_labels = None
 depends_on = None
