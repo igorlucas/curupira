@@ -193,10 +193,10 @@ export function App() {
               }}
               onDeleted={(deletedId, requestToken) => {
                 if (tokenRef.current !== requestToken) return;
-                const remaining = properties.filter((p) => p.id !== deletedId);
-                setProperties(remaining);
+                setProperties((prev) => prev.filter((p) => p.id !== deletedId));
                 if (selectedPropertyId === deletedId) {
-                  setSelectedPropertyId(remaining[0]?.id ?? null);
+                  const next = properties.find((p) => p.id !== deletedId);
+                  setSelectedPropertyId(next?.id ?? null);
                 }
               }}
             />
