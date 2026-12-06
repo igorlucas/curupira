@@ -3,7 +3,9 @@ import { type ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
 import {
   ApiError,
   createDrawnPlot,
+  deletePlot,
   importPlotsFile,
+  updatePlot,
   updateProperty,
 } from "../../services/apiClient";
 import type { Plot, Property } from "../../types/api";
@@ -43,6 +45,9 @@ export function PlotMapEditor({
   const isDrawing = drawMode !== "none";
   const [draftPoints, setDraftPoints] = useState<LatLngPoint[]>([]);
   const [plotName, setPlotName] = useState("");
+  const [editingPlotId, setEditingPlotId] = useState<string | null>(null);
+  const [editingPlotName, setEditingPlotName] = useState("");
+  const [confirmDeletePlotId, setConfirmDeletePlotId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [pendingSyncAreaHa, setPendingSyncAreaHa] = useState<number | null>(null);
   const [feedback, setFeedback] = useState<{ type: "ok" | "warn" | "err"; text: string } | null>(
@@ -460,6 +465,145 @@ export function PlotMapEditor({
         ref={mapContainerRef}
         className="h-[440px] w-full rounded-xl border border-slate-800 overflow-hidden z-0"
       />
+
+      {plots.length > 0 && (
+        <div className="space-y-2 pt-1">
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+            Talhões da propriedade
+          </h3>
+          <ul className="divide-y divide-slate-800 rounded-xl border border-slate-800 bg-slate-950/60">
+            {plots.map((plot) => (
+              <li
+                key={plot.id}
+                className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs"
+              >
+                {editingPlotId === plot.id ? (
+                  <div className="flex flex-1 flex-wrap items-center gap-2">
+                    <input
+                      type="text"
+                      value={editingPlotName}
+                      onChange={(e) => setEditingPlotName(e.target.value)}
+                      className="rounded border border-slate-700 bg-slate-900 px-2 py-1 text-white focus:border-emerald-500 focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      disabled={busy || !editingPlotName.trim()}
+                      onClick={async () => {
+                        setBusy(true);
+                        setFeedback(null);
+                        try {
+                          await updatePlot(token, property.id, plot.id, {
+                            name: editingPlotName.trim(),
+                          });
+                          setEditingPlotId(null);
+                          setFeedback({ type: "ok", text: "Talhão atualizado com sucesso." });
+                          onPlotsUpdated();
+                        } catch (err: unknown) {
+                          if (err instanceof ApiError && err.status === 401) {
+                            onUnauthorized();
+                            return;
+                          }
+                          setFeedback({
+                            type: "err",
+                            text: err instanceof Error ? err.message : "Erro ao atualizar talhão.",
+                          });
+                        } finally {
+                          setBusy(false);
+                        }
+                      }}
+                      className="rounded bg-emerald-600 px-2.5 py-1 font-semibold text-white hover:bg-emerald-500 disabled:opacity-40 cursor-pointer"
+                    >
+                      Salvar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingPlotId(null)}
+                      className="rounded border border-slate-700 px-2.5 py-1 text-slate-300 hover:bg-slate-800 cursor-pointer"
+                    >
+                      Cancelar
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    <div>
+                      <span className="font-medium text-white">{plot.name}</span>
+                      <span className="ml-2 text-slate-400">
+                        {formatArea(plot.area_ha, areaUnit)}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => {
+                          setConfirmDeletePlotId(null);
+                          setEditingPlotId(plot.id);
+                          setEditingPlotName(plot.name);
+                        }}
+                        className="rounded border border-slate-700 px-2 py-1 text-slate-300 hover:bg-slate-800 cursor-pointer"
+                      >
+                        Editar
+                      </button>
+                      {confirmDeletePlotId === plot.id ? (
+                        <>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={async () => {
+                              setBusy(true);
+                              setFeedback(null);
+                              try {
+                                await deletePlot(token, property.id, plot.id);
+                                setConfirmDeletePlotId(null);
+                                setFeedback({ type: "ok", text: "Talhão excluído." });
+                                onPlotsUpdated();
+                              } catch (err: unknown) {
+                                if (err instanceof ApiError && err.status === 401) {
+                                  onUnauthorized();
+                                  return;
+                                }
+                                setFeedback({
+                                  type: "err",
+                                  text:
+                                    err instanceof Error ? err.message : "Erro ao excluir talhão.",
+                                });
+                              } finally {
+                                setBusy(false);
+                              }
+                            }}
+                            className="rounded bg-rose-600 px-2 py-1 font-semibold text-white hover:bg-rose-500 cursor-pointer"
+                          >
+                            Confirmar
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeletePlotId(null)}
+                            className="rounded border border-slate-700 px-2 py-1 text-slate-300 hover:bg-slate-800 cursor-pointer"
+                          >
+                            Cancelar
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => {
+                            setEditingPlotId(null);
+                            setConfirmDeletePlotId(plot.id);
+                          }}
+                          className="rounded border border-rose-500/40 px-2 py-1 text-rose-300 hover:bg-rose-500/10 cursor-pointer"
+                        >
+                          Excluir
+                        </button>
+                      )}
+                    </div>
+                  </>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </section>
   );
 }

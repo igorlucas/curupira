@@ -6,7 +6,12 @@ from shapely.geometry import shape
 from app.application.ports.auth_ports import AuditLogPort
 from app.application.ports.plot_port import PlotParserFactoryPort, PlotRepositoryPort
 from app.application.ports.property_port import PropertyRepositoryPort
-from app.domain.plot import InvalidPlotGeometryError, ParsedPlotGeometry, Plot
+from app.domain.plot import (
+    InvalidPlotGeometryError,
+    ParsedPlotGeometry,
+    Plot,
+    PlotNotFoundError,
+)
 from app.domain.property import Property, PropertyNotFoundError
 from app.domain.user import AuditLogEntry
 
@@ -144,3 +149,98 @@ class ListPlotsUseCase:
         plots = self._plot_repo.list_by_property(property_id)
         _attach_spatial_warnings(prop, [], plots)
         return plots
+
+
+class UpdatePlotUseCase:
+    """Caso de uso para edição de nome e/ou geometria de um talhão."""
+
+    def __init__(
+        self,
+        property_repo: PropertyRepositoryPort,
+        plot_repo: PlotRepositoryPort,
+        geometry_validator: Any,
+        audit_repo: AuditLogPort,
+    ) -> None:
+        self._property_repo = property_repo
+        self._plot_repo = plot_repo
+        self._geometry_validator = geometry_validator
+        self._audit_repo = audit_repo
+
+    def execute(
+        self,
+        property_id: UUID,
+        plot_id: UUID,
+        user_id: UUID,
+        name: str | None = None,
+        geometry_geojson: dict[str, Any] | None = None,
+    ) -> Plot:
+        prop = self._property_repo.get_by_id_for_user(property_id=property_id, user_id=user_id)
+        if prop is None:
+            raise PropertyNotFoundError("Propriedade não encontrada.")
+
+        existing = self._plot_repo.get_by_id_for_property(plot_id=plot_id, property_id=property_id)
+        if existing is None:
+            raise PlotNotFoundError("Talhão não encontrado.")
+
+        target_name = existing.name if name is None else name
+        if geometry_geojson is not None:
+            normalized: ParsedPlotGeometry = self._geometry_validator(
+                target_name, geometry_geojson
+            )
+            updated = Plot(
+                id=existing.id,
+                property_id=existing.property_id,
+                name=normalized.name,
+                geometry_geojson=normalized.geometry_geojson,
+                area_ha=normalized.area_ha,
+                input_source=existing.input_source,
+                created_at=existing.created_at,
+            )
+        else:
+            updated = Plot(
+                id=existing.id,
+                property_id=existing.property_id,
+                name=target_name,
+                geometry_geojson=existing.geometry_geojson,
+                area_ha=existing.area_ha,
+                input_source=existing.input_source,
+                created_at=existing.created_at,
+            )
+
+        other_plots = [
+            p for p in self._plot_repo.list_by_property(property_id) if p.id != plot_id
+        ]
+        _attach_spatial_warnings(
+            prop,
+            other_plots,
+            [updated],
+            strict_boundary=geometry_geojson is not None,
+        )
+        audit_entry = AuditLogEntry(user_id=user_id, action="PLOT_UPDATED", resource_type="PLOT")
+        return self._plot_repo.update(updated, audit_entry=audit_entry)
+
+
+class DeletePlotUseCase:
+    """Caso de uso para exclusão de um talhão."""
+
+    def __init__(
+        self,
+        property_repo: PropertyRepositoryPort,
+        plot_repo: PlotRepositoryPort,
+        audit_repo: AuditLogPort,
+    ) -> None:
+        self._property_repo = property_repo
+        self._plot_repo = plot_repo
+        self._audit_repo = audit_repo
+
+    def execute(self, property_id: UUID, plot_id: UUID, user_id: UUID) -> None:
+        prop = self._property_repo.get_by_id_for_user(property_id=property_id, user_id=user_id)
+        if prop is None:
+            raise PropertyNotFoundError("Propriedade não encontrada.")
+
+        audit_entry = AuditLogEntry(user_id=user_id, action="PLOT_DELETED", resource_type="PLOT")
+        deleted = self._plot_repo.delete_for_property(
+            plot_id=plot_id, property_id=property_id, audit_entry=audit_entry
+        )
+        if not deleted:
+            raise PlotNotFoundError("Talhão não encontrado.")

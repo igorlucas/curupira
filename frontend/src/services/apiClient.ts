@@ -36,6 +36,9 @@ async function requestJson<T>(
     }
     throw new ApiError(detail, response.status);
   }
+  if (response.status === 204) {
+    return undefined as T;
+  }
   return (await response.json()) as T;
 }
 
@@ -151,6 +154,27 @@ export function importPlotsFile(token: string, propertyId: string, file: File): 
   return requestJson(
     `/api/v1/properties/${propertyId}/plots/import`,
     { method: "POST", body: formData },
+    token,
+  );
+}
+
+export function updatePlot(
+  token: string,
+  propertyId: string,
+  plotId: string,
+  payload: { name?: string; geometry?: { type: "Polygon"; coordinates: number[][][] } },
+): Promise<Plot> {
+  return requestJson(
+    `/api/v1/properties/${propertyId}/plots/${plotId}`,
+    { method: "PATCH", body: JSON.stringify(payload) },
+    token,
+  );
+}
+
+export function deletePlot(token: string, propertyId: string, plotId: string): Promise<void> {
+  return requestJson(
+    `/api/v1/properties/${propertyId}/plots/${plotId}`,
+    { method: "DELETE" },
     token,
   );
 }

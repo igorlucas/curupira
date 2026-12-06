@@ -10,10 +10,17 @@ from app.application.ports.plot_port import PlotParserFactoryPort, PlotRepositor
 from app.application.ports.property_port import PropertyRepositoryPort
 from app.application.use_cases.plots import (
     CreateDrawnPlotUseCase,
+    DeletePlotUseCase,
     ImportPlotsUseCase,
     ListPlotsUseCase,
+    UpdatePlotUseCase,
 )
-from app.domain.plot import InvalidPlotGeometryError, Plot, UnsupportedPlotFormatError
+from app.domain.plot import (
+    InvalidPlotGeometryError,
+    Plot,
+    PlotNotFoundError,
+    UnsupportedPlotFormatError,
+)
 from app.domain.property import PropertyNotFoundError
 from app.infrastructure.geo.plot_parsers import validate_and_normalize_geometry
 from app.presentation.api.v1.dependencies import (
@@ -31,6 +38,11 @@ MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB
 class PlotDrawRequest(BaseModel):
     name: str = Field(min_length=1, max_length=180)
     geometry: dict[str, Any]
+
+
+class PlotUpdateRequest(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=180)
+    geometry: dict[str, Any] | None = None
 
 
 class PlotResponse(BaseModel):
@@ -136,6 +148,59 @@ def create_drawn_plot(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
         ) from exc
     return PlotResponse.from_domain(plot)
+
+
+@router.patch("/{plot_id}", response_model=PlotResponse)
+def update_plot(
+    property_id: UUID,
+    plot_id: UUID,
+    payload: PlotUpdateRequest,
+    user_id: Annotated[UUID, Depends(get_current_user_id)],
+    property_repo: Annotated[PropertyRepositoryPort, Depends(get_property_repo)],
+    plot_repo: Annotated[PlotRepositoryPort, Depends(get_plot_repo)],
+    audit_repo: Annotated[AuditLogPort, Depends(get_audit_repo)],
+) -> PlotResponse:
+    use_case = UpdatePlotUseCase(
+        property_repo=property_repo,
+        plot_repo=plot_repo,
+        geometry_validator=validate_and_normalize_geometry,
+        audit_repo=audit_repo,
+    )
+    try:
+        plot = use_case.execute(
+            property_id=property_id,
+            plot_id=plot_id,
+            user_id=user_id,
+            name=payload.name,
+            geometry_geojson=payload.geometry,
+        )
+    except (PropertyNotFoundError, PlotNotFoundError) as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except InvalidPlotGeometryError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc
+    return PlotResponse.from_domain(plot)
+
+
+@router.delete("/{plot_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_plot(
+    property_id: UUID,
+    plot_id: UUID,
+    user_id: Annotated[UUID, Depends(get_current_user_id)],
+    property_repo: Annotated[PropertyRepositoryPort, Depends(get_property_repo)],
+    plot_repo: Annotated[PlotRepositoryPort, Depends(get_plot_repo)],
+    audit_repo: Annotated[AuditLogPort, Depends(get_audit_repo)],
+) -> None:
+    use_case = DeletePlotUseCase(
+        property_repo=property_repo,
+        plot_repo=plot_repo,
+        audit_repo=audit_repo,
+    )
+    try:
+        use_case.execute(property_id=property_id, plot_id=plot_id, user_id=user_id)
+    except (PropertyNotFoundError, PlotNotFoundError) as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
 
 
 @router.get("", response_model=list[PlotResponse], summary="Listar talhões da propriedade")
