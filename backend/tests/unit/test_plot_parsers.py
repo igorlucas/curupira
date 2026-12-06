@@ -144,3 +144,31 @@ def test_plot_rejects_name_longer_than_180_chars() -> None:
             area_ha=10.0,
             input_source="import",
         )
+
+
+def test_kml_parser_preserves_inner_boundary_holes() -> None:
+    outer_str = " ".join(f"{lon},{lat},0" for lon, lat in SAMPLE_RING)
+    inner_ring = [
+        [-60.148, -12.798],
+        [-60.142, -12.798],
+        [-60.142, -12.792],
+        [-60.148, -12.792],
+        [-60.148, -12.798],
+    ]
+    inner_str = " ".join(f"{lon},{lat},0" for lon, lat in inner_ring)
+    kml = f"""<?xml version="1.0" encoding="UTF-8"?>
+    <kml xmlns="http://www.opengis.net/kml/2.2">
+      <Document>
+        <Placemark>
+          <name>Talhão com Clareira</name>
+          <Polygon>
+            <outerBoundaryIs><LinearRing><coordinates>{outer_str}</coordinates></LinearRing></outerBoundaryIs>
+            <innerBoundaryIs><LinearRing><coordinates>{inner_str}</coordinates></LinearRing></innerBoundaryIs>
+          </Polygon>
+        </Placemark>
+      </Document>
+    </kml>""".encode()
+
+    plots = PlotParserFactory().get_parser("clareira.kml").parse(kml)
+    assert len(plots) == 1
+    assert len(plots[0].geometry_geojson["coordinates"]) == 2

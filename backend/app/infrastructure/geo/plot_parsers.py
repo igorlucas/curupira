@@ -137,34 +137,50 @@ class KMLPlotParser:
             name = name_el.text.strip() if name_el is not None and name_el.text else f"Talhão {idx}"
 
             polygon_els = [el for el in placemark.iter() if el.tag.endswith("Polygon")]
-            coord_els = (
-                [
-                    next((c for c in p.iter() if c.tag.endswith("coordinates")), None)
-                    for p in polygon_els
-                ]
-                if polygon_els
-                else [next((el for el in placemark.iter() if el.tag.endswith("coordinates")), None)]
-            )
-            valid_coord_els = [c for c in coord_els if c is not None and c.text]
-            if not valid_coord_els:
-                raise InvalidPlotGeometryError(f"Placemark '{name}' sem coordenadas.")
-
             polygons: list[Polygon] = []
-            for coord_el in valid_coord_els:
-                coords: list[tuple[float, float]] = []
-                for token in (coord_el.text or "").strip().split():
-                    parts = token.split(",")
-                    if len(parts) < 2:
-                        raise InvalidPlotGeometryError(f"Coordenada KML inválida: '{token}'")
+
+            if polygon_els:
+                for poly_el in polygon_els:
+                    outer_el = next(
+                        (el for el in poly_el.iter() if el.tag.endswith("outerBoundaryIs")), None
+                    )
+                    outer_coord_el = (
+                        next((el for el in outer_el.iter() if el.tag.endswith("coordinates")), None)
+                        if outer_el is not None
+                        else next(
+                            (el for el in poly_el.iter() if el.tag.endswith("coordinates")), None
+                        )
+                    )
+                    if outer_coord_el is None or not outer_coord_el.text:
+                        raise InvalidPlotGeometryError(f"Placemark '{name}' sem coordenadas.")
+                    outer_coords = self._parse_coords(outer_coord_el.text)
+
+                    holes: list[list[tuple[float, float]]] = []
+                    for inner_el in poly_el.iter():
+                        if inner_el.tag.endswith("innerBoundaryIs"):
+                            inner_coord = next(
+                                (
+                                    el
+                                    for el in inner_el.iter()
+                                    if el.tag.endswith("coordinates")
+                                ),
+                                None,
+                            )
+                            if inner_coord is not None and inner_coord.text:
+                                holes.append(self._parse_coords(inner_coord.text))
+
                     try:
-                        lon, lat = float(parts[0]), float(parts[1])
-                    except ValueError as exc:
-                        raise InvalidPlotGeometryError(
-                            f"Coordenada KML inválida: '{token}'"
-                        ) from exc
-                    coords.append((lon, lat))
+                        polygons.append(Polygon(shell=outer_coords, holes=holes or None))
+                    except Exception as exc:
+                        raise InvalidPlotGeometryError(f"Polígono KML inválido: {exc}") from exc
+            else:
+                coord_el = next(
+                    (el for el in placemark.iter() if el.tag.endswith("coordinates")), None
+                )
+                if coord_el is None or not coord_el.text:
+                    raise InvalidPlotGeometryError(f"Placemark '{name}' sem coordenadas.")
                 try:
-                    polygons.append(Polygon(coords))
+                    polygons.append(Polygon(self._parse_coords(coord_el.text)))
                 except Exception as exc:
                     raise InvalidPlotGeometryError(f"Polígono KML inválido: {exc}") from exc
 
@@ -172,6 +188,20 @@ class KMLPlotParser:
             results.append(validate_and_normalize_geometry(name=name, geojson=mapping(geom)))
 
         return results
+
+    @staticmethod
+    def _parse_coords(raw_text: str) -> list[tuple[float, float]]:
+        coords: list[tuple[float, float]] = []
+        for token in raw_text.strip().split():
+            parts = token.split(",")
+            if len(parts) < 2:
+                raise InvalidPlotGeometryError(f"Coordenada KML inválida: '{token}'")
+            try:
+                lon, lat = float(parts[0]), float(parts[1])
+            except ValueError as exc:
+                raise InvalidPlotGeometryError(f"Coordenada KML inválida: '{token}'") from exc
+            coords.append((lon, lat))
+        return coords
 
 
 class ShapefileZipPlotParser:
