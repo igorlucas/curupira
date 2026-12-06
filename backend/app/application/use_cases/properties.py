@@ -3,7 +3,11 @@ from uuid import UUID
 
 from app.application.ports.auth_ports import AuditLogPort
 from app.application.ports.property_port import PropertyRepositoryPort
-from app.domain.property import Property, PropertyNotFoundError
+from app.domain.property import (
+    InvalidPropertyDataError,
+    Property,
+    PropertyNotFoundError,
+)
 from app.domain.user import AuditLogEntry
 
 UNSET: Any = object()
@@ -83,6 +87,18 @@ class UpdatePropertyUseCase:
         existing = self._property_repo.get_by_id_for_user(property_id=property_id, user_id=user_id)
         if existing is None:
             raise PropertyNotFoundError("Propriedade não encontrada.")
+
+        resulting_boundary = (
+            existing.boundary_geojson if boundary_geojson is UNSET else boundary_geojson
+        )
+        if (
+            resulting_boundary is not None
+            and boundary_geojson is UNSET
+            and total_area_ha is not UNSET
+        ):
+            raise InvalidPropertyDataError(
+                "Área de propriedade com perímetro definido não pode ser editada manualmente."
+            )
 
         updated = Property(
             id=existing.id,

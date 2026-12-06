@@ -101,3 +101,33 @@ def test_crud_enforces_user_isolation() -> None:
 
     DeletePropertyUseCase(repo, audit).execute(prop.id, user_a)
     assert len(ListPropertiesUseCase(repo).execute(user_a)) == 0
+
+
+def test_update_property_blocks_manual_area_when_boundary_exists() -> None:
+    repo = InMemoryPropertyRepo()
+    audit = InMemoryAuditRepo()
+    user_id = uuid4()
+    boundary = {
+        "type": "Polygon",
+        "coordinates": [[[-60.15, -12.8], [-60.14, -12.8], [-60.14, -12.79], [-60.15, -12.8]]],
+    }
+    prop = CreatePropertyUseCase(repo, audit).execute(
+        user_id=user_id,
+        name="Fazenda Perímetro",
+        total_area_ha=100.0,
+        boundary_geojson=boundary,
+    )
+
+    with pytest.raises(InvalidPropertyDataError):
+        UpdatePropertyUseCase(repo, audit).execute(
+            property_id=prop.id, user_id=user_id, total_area_ha=999.0
+        )
+
+    # Atualização conjunta de boundary + área continua permitida
+    updated = UpdatePropertyUseCase(repo, audit).execute(
+        property_id=prop.id,
+        user_id=user_id,
+        total_area_ha=120.0,
+        boundary_geojson=boundary,
+    )
+    assert updated.total_area_ha == 120.0
