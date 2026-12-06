@@ -1,6 +1,20 @@
+export type AreaUnit = "ha" | "km2" | "m2";
+
 export interface LatLngPoint {
   lat: number;
   lng: number;
+}
+
+export function formatArea(areaHa: number, unit: AreaUnit): string {
+  if (unit === "km2") {
+    const km2 = areaHa * 0.01;
+    return `${km2.toLocaleString("pt-BR", { maximumFractionDigits: 4 })} km²`;
+  }
+  if (unit === "m2") {
+    const m2 = areaHa * 10_000;
+    return `${m2.toLocaleString("pt-BR", { maximumFractionDigits: 0 })} m²`;
+  }
+  return `${areaHa.toLocaleString("pt-BR", { maximumFractionDigits: 2 })} ha`;
 }
 
 const EARTH_RADIUS_M = 6378137;
