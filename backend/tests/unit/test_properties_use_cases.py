@@ -115,7 +115,7 @@ def test_update_property_blocks_manual_area_when_boundary_exists() -> None:
     prop = CreatePropertyUseCase(repo, audit).execute(
         user_id=user_id,
         name="Fazenda Perímetro",
-        total_area_ha=100.0,
+        total_area_ha=0.0,
         boundary_geojson=boundary,
     )
 
@@ -158,3 +158,11 @@ def test_create_property_calculates_area_from_boundary_when_zero() -> None:
     )
     assert prop.total_area_ha == round(_calculate_geojson_area_ha(boundary) or 0.0, 2)
     assert prop.total_area_ha > 0
+
+    with pytest.raises(InvalidPropertyDataError):
+        CreatePropertyUseCase(repo, audit).execute(
+            user_id=uuid4(),
+            name="Fazenda Área Inconsistente",
+            total_area_ha=999.0,
+            boundary_geojson=boundary,
+        )
