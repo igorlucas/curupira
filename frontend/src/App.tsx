@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AccountPanel } from "./features/account/AccountPanel";
 import { AuthPanel } from "./features/auth/AuthPanel";
+import { HomePage } from "./features/home/HomePage";
 import { PlotMapEditor } from "./features/map/PlotMapEditor";
 import { PropertiesSidebar } from "./features/properties/PropertiesSidebar";
 import { ApiError, fetchApiHealth, listPlots, listProperties } from "./services/apiClient";
@@ -19,6 +20,7 @@ export function App() {
   const [plots, setPlots] = useState<Plot[]>([]);
   const [areaUnit, setAreaUnit] = useState<AreaUnit>("ha");
   const [activeView, setActiveView] = useState<"map" | "account">("map");
+  const [showAuth, setShowAuth] = useState(false);
   const tokenRef = useRef<string | null>(token);
   tokenRef.current = token;
   const selectedPropertyIdRef = useRef<string | null>(null);
@@ -66,6 +68,7 @@ export function App() {
     setSelectedPropertyId(null);
     setPlots([]);
     setActiveView("map");
+    setShowAuth(false);
   }, []);
 
   useEffect(() => {
@@ -118,9 +121,21 @@ export function App() {
     properties.find((prop) => prop.id === selectedPropertyId) ?? null;
 
   if (!token) {
+    if (!showAuth) {
+      return <HomePage health={health} onEnter={() => setShowAuth(true)} />;
+    }
     return (
       <main className="min-h-screen bg-slate-950 text-slate-100 flex flex-col items-center justify-center p-6 gap-4">
-        <AuthPanel onAuthenticated={handleAuthenticated} />
+        <div className="w-full max-w-md">
+          <button
+            type="button"
+            onClick={() => setShowAuth(false)}
+            className="mb-3 text-xs text-slate-400 hover:text-white cursor-pointer"
+          >
+            ← Voltar para início
+          </button>
+          <AuthPanel onAuthenticated={handleAuthenticated} />
+        </div>
         {health && (
           <p className="text-xs text-slate-500">
             API {health.status.toUpperCase()} • PostGIS{" "}

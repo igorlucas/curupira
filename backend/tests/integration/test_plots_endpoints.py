@@ -173,7 +173,7 @@ def test_plot_outside_property_boundary_is_rejected() -> None:
         headers=headers,
         json={
             "name": "Fazenda Limite",
-            "total_area_ha": 50.0,
+            "total_area_ha": 0.0,
             "boundary": {
                 "type": "Polygon",
                 "coordinates": [
