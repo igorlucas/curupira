@@ -179,7 +179,11 @@ export function PlotMapEditor({
   }, [draftPoints]);
 
   async function handleSaveDrawn() {
-    if (draftPoints.length < 3 || !plotName.trim()) return;
+    if (draftPoints.length < 3) return;
+    if (!plotName.trim()) {
+      setFeedback({ type: "err", text: "Informe o nome do talhão antes de salvar." });
+      return;
+    }
     setBusy(true);
     setFeedback(null);
     try {
@@ -410,7 +414,7 @@ export function PlotMapEditor({
             <button
               type="button"
               onClick={handleSaveDrawn}
-              disabled={busy || draftPoints.length < 3 || !plotName.trim()}
+              disabled={busy || draftPoints.length < 3}
               className="rounded-md bg-amber-500 px-3 py-1.5 font-semibold text-slate-950 disabled:opacity-40 cursor-pointer"
             >
               Salvar Talhão

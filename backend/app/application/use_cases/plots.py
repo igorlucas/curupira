@@ -6,7 +6,7 @@ from shapely.geometry import shape
 from app.application.ports.auth_ports import AuditLogPort
 from app.application.ports.plot_port import PlotParserFactoryPort, PlotRepositoryPort
 from app.application.ports.property_port import PropertyRepositoryPort
-from app.domain.plot import ParsedPlotGeometry, Plot
+from app.domain.plot import InvalidPlotGeometryError, ParsedPlotGeometry, Plot
 from app.domain.property import Property, PropertyNotFoundError
 from app.domain.user import AuditLogEntry
 
@@ -15,8 +15,9 @@ def _attach_spatial_warnings(
     prop: Property,
     existing_plots: list[Plot],
     new_plots: list[Plot],
+    strict_boundary: bool = False,
 ) -> None:
-    """Adiciona avisos não-bloqueantes sobre perímetro da fazenda e área declarada."""
+    """Valida perímetro da fazenda (opcionalmente bloqueante) e adiciona avisos de área."""
     boundary_shape = shape(prop.boundary_geojson) if prop.boundary_geojson else None
     total_plots_ha = sum(p.area_ha for p in existing_plots) + sum(p.area_ha for p in new_plots)
     area_exceeded = prop.total_area_ha > 0 and total_plots_ha > prop.total_area_ha
@@ -26,6 +27,10 @@ def _attach_spatial_warnings(
         if boundary_shape is not None:
             plot_shape = shape(plot.geometry_geojson)
             if not boundary_shape.covers(plot_shape):
+                if strict_boundary:
+                    raise InvalidPlotGeometryError(
+                        "O talhão deve estar contido dentro do perímetro da propriedade."
+                    )
                 warnings.append("Talhão fora ou parcialmente fora do perímetro da fazenda.")
         if area_exceeded:
             warnings.append(
@@ -74,7 +79,7 @@ class ImportPlotsUseCase:
             for item in parsed_items
         ]
         existing_plots = self._plot_repo.list_by_property(property_id)
-        _attach_spatial_warnings(prop, existing_plots, plots)
+        _attach_spatial_warnings(prop, existing_plots, plots, strict_boundary=True)
         audit_entry = AuditLogEntry(
             user_id=user_id, action="PLOTS_IMPORTED", resource_type="PLOT"
         )
@@ -116,7 +121,7 @@ class CreateDrawnPlotUseCase:
             input_source="draw",
         )
         existing_plots = self._plot_repo.list_by_property(property_id)
-        _attach_spatial_warnings(prop, existing_plots, [plot])
+        _attach_spatial_warnings(prop, existing_plots, [plot], strict_boundary=True)
         audit_entry = AuditLogEntry(user_id=user_id, action="PLOT_DRAWN", resource_type="PLOT")
         return self._plot_repo.create_many([plot], audit_entry=audit_entry)[0]
 
