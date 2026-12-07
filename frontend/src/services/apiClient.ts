@@ -1,4 +1,12 @@
-import type { HealthResponse, Plot, Property, TokenResponse, UserProfile } from "../types/api";
+import type {
+  AdminAccessRequest,
+  AdminUser,
+  HealthResponse,
+  Plot,
+  Property,
+  TokenResponse,
+  UserProfile,
+} from "../types/api";
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000";
 
@@ -71,6 +79,7 @@ export function submitAccessRequest(payload: {
   organization?: string;
   phone?: string;
   interest: string;
+  lgpd_consent: boolean;
 }): Promise<{ id: string; status: string }> {
   return requestJson("/api/v1/access-requests", {
     method: "POST",
@@ -192,6 +201,51 @@ export function deletePlot(token: string, propertyId: string, plotId: string): P
   return requestJson(
     `/api/v1/properties/${propertyId}/plots/${plotId}`,
     { method: "DELETE" },
+    token,
+  );
+}
+
+export function listAdminAccessRequests(token: string): Promise<AdminAccessRequest[]> {
+  return requestJson("/api/v1/admin/access-requests", {}, token);
+}
+
+export function approveAccessRequest(
+  token: string,
+  requestId: string,
+  password: string,
+): Promise<AdminUser> {
+  return requestJson(
+    `/api/v1/admin/access-requests/${requestId}/approve`,
+    { method: "POST", body: JSON.stringify({ password }) },
+    token,
+  );
+}
+
+export function rejectAccessRequest(token: string, requestId: string): Promise<AdminAccessRequest> {
+  return requestJson(
+    `/api/v1/admin/access-requests/${requestId}/reject`,
+    { method: "POST" },
+    token,
+  );
+}
+
+export function listAdminUsers(token: string): Promise<AdminUser[]> {
+  return requestJson("/api/v1/admin/users", {}, token);
+}
+
+export function createAdminUser(
+  token: string,
+  payload: {
+    name: string;
+    email: string;
+    password: string;
+    role: "admin" | "user";
+    lgpd_consent: boolean;
+  },
+): Promise<AdminUser> {
+  return requestJson(
+    "/api/v1/admin/users",
+    { method: "POST", body: JSON.stringify(payload) },
     token,
   );
 }

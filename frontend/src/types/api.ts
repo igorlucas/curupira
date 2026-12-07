@@ -21,7 +21,27 @@ export interface UserProfile {
   id: string;
   name: string;
   email: string;
+  role?: string;
   lgpd_consent_at: string;
+}
+
+export interface AdminAccessRequest {
+  id: string;
+  name: string;
+  email: string;
+  organization: string | null;
+  phone: string | null;
+  interest: string;
+  status: string;
+  created_at: string;
+}
+
+export interface AdminUser {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+  created_at: string;
 }
 
 export interface Property {

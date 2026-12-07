@@ -46,7 +46,8 @@ class RegisterResponse(BaseModel):
     id: UUID
     name: str
     email: EmailStr
-    lgpd_consent_at: datetime
+    role: str = "user"
+    lgpd_consent_at: datetime | None = None
 
 
 class LoginRequest(BaseModel):
@@ -106,6 +107,7 @@ def register(
         id=user.id,
         name=user.name,
         email=user.email,
+        role=user.role,
         lgpd_consent_at=user.lgpd_consent_at,
     )
 
@@ -145,6 +147,7 @@ def get_me(
         id=user.id,
         name=user.name,
         email=user.email,
+        role=user.role,
         lgpd_consent_at=user.lgpd_consent_at,
     )
 
@@ -170,5 +173,6 @@ def update_me(
         id=user.id,
         name=user.name,
         email=user.email,
+        role=user.role,
         lgpd_consent_at=user.lgpd_consent_at,
     )

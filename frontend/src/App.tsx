@@ -1,10 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AccountPanel } from "./features/account/AccountPanel";
+import { AdminPanel } from "./features/admin/AdminPanel";
 import { AuthPanel } from "./features/auth/AuthPanel";
 import { HomePage } from "./features/home/HomePage";
 import { PlotMapEditor } from "./features/map/PlotMapEditor";
 import { PropertiesSidebar } from "./features/properties/PropertiesSidebar";
-import { ApiError, fetchApiHealth, listPlots, listProperties } from "./services/apiClient";
+import {
+  ApiError,
+  fetchApiHealth,
+  fetchMyProfile,
+  listPlots,
+  listProperties,
+} from "./services/apiClient";
 import type { HealthResponse, Plot, Property } from "./types/api";
 import type { AreaUnit } from "./utils/geo";
 
@@ -19,7 +26,8 @@ export function App() {
   const [selectedPropertyId, setSelectedPropertyId] = useState<string | null>(null);
   const [plots, setPlots] = useState<Plot[]>([]);
   const [areaUnit, setAreaUnit] = useState<AreaUnit>("ha");
-  const [activeView, setActiveView] = useState<"map" | "account">("map");
+  const [activeView, setActiveView] = useState<"map" | "account" | "admin">("map");
+  const [userRole, setUserRole] = useState<string>("user");
   const [showAuth, setShowAuth] = useState(false);
   const tokenRef = useRef<string | null>(token);
   tokenRef.current = token;
@@ -68,8 +76,24 @@ export function App() {
     setSelectedPropertyId(null);
     setPlots([]);
     setActiveView("map");
+    setUserRole("user");
     setShowAuth(false);
   }, []);
+
+  useEffect(() => {
+    if (!token) return;
+    let active = true;
+    fetchMyProfile(token)
+      .then((profile) => {
+        if (active) setUserRole(profile.role ?? "user");
+      })
+      .catch(() => {
+        // erro tratado pelas chamadas principais
+      });
+    return () => {
+      active = false;
+    };
+  }, [token]);
 
   useEffect(() => {
     if (!token) return;
@@ -150,9 +174,8 @@ export function App() {
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
       <header className="border-b border-slate-800 bg-slate-900/80 px-6 py-3 flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <span className="text-lg font-bold text-white">Curupira</span>
-          <span className="rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-xs text-emerald-300 ring-1 ring-emerald-500/30">
-            Monitoramento Florestal
+          <span className="text-sm font-semibold text-white">
+            Curupira - Silvicultura Inteligente
           </span>
         </div>
         <div className="flex items-center gap-4 text-xs">
@@ -176,11 +199,20 @@ export function App() {
           )}
           <button
             type="button"
-            onClick={() => setActiveView((prev) => (prev === "map" ? "account" : "map"))}
+            onClick={() => setActiveView((prev) => (prev === "account" ? "map" : "account"))}
             className="rounded-lg border border-slate-700 px-3 py-1.5 text-slate-200 hover:border-emerald-500 cursor-pointer"
           >
-            {activeView === "map" ? "Minha Conta" : "Voltar ao Mapa"}
+            {activeView === "account" ? "Voltar ao Mapa" : "Minha Conta"}
           </button>
+          {userRole === "admin" && (
+            <button
+              type="button"
+              onClick={() => setActiveView((prev) => (prev === "admin" ? "map" : "admin"))}
+              className="rounded-lg border border-sky-500/40 bg-sky-500/10 px-3 py-1.5 text-xs font-medium text-sky-300 hover:bg-sky-500/20 cursor-pointer"
+            >
+              {activeView === "admin" ? "Voltar ao Mapa" : "Administração"}
+            </button>
+          )}
           <button
             type="button"
             onClick={handleLogout}
@@ -198,6 +230,8 @@ export function App() {
             onUnauthorized={handleLogout}
             onAccountDeleted={handleLogout}
           />
+        ) : activeView === "admin" && userRole === "admin" ? (
+          <AdminPanel token={token} onUnauthorized={handleLogout} />
         ) : (
           <>
             <PropertiesSidebar

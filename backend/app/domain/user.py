@@ -43,6 +43,7 @@ class User:
     email: str
     password_hash: str
     lgpd_consent_at: datetime
+    role: str = "user"
     id: UUID = field(default_factory=uuid4)
     created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
 
