@@ -10,6 +10,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ApiError,
   fetchPropertyDashboard,
+  processPropertyAlerts,
   updateAlertStatus,
 } from "../../services/apiClient";
 import type { AlertItem, PropertyDashboardResponse } from "../../types/api";
@@ -43,34 +44,41 @@ export function ExecutiveDashboard({
   const propertyIdRef = useRef(propertyId);
   propertyIdRef.current = propertyId;
 
-  const loadDashboard = useCallback(async () => {
-    const seq = ++requestSeqRef.current;
-    const targetPropertyId = propertyId;
-    if (!targetPropertyId) {
-      setData(null);
-      setLoading(false);
-      return;
-    }
-    setData((prev) => (prev?.property_id === targetPropertyId ? prev : null));
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await fetchPropertyDashboard(token, targetPropertyId);
-      if (requestSeqRef.current !== seq || propertyIdRef.current !== targetPropertyId) return;
-      setData(res);
-    } catch (err: unknown) {
-      if (requestSeqRef.current !== seq || propertyIdRef.current !== targetPropertyId) return;
-      if (err instanceof ApiError && err.status === 401) {
-        onUnauthorized();
+  const loadDashboard = useCallback(
+    async (syncSatellite = false) => {
+      const seq = ++requestSeqRef.current;
+      const targetPropertyId = propertyId;
+      if (!targetPropertyId) {
+        setData(null);
+        setLoading(false);
         return;
       }
-      setError(err instanceof Error ? err.message : "Erro ao carregar dashboard.");
-    } finally {
-      if (requestSeqRef.current === seq && propertyIdRef.current === targetPropertyId) {
-        setLoading(false);
+      setData((prev) => (prev?.property_id === targetPropertyId ? prev : null));
+      setLoading(true);
+      setError(null);
+      try {
+        if (syncSatellite) {
+          await processPropertyAlerts(token, targetPropertyId);
+          if (requestSeqRef.current !== seq || propertyIdRef.current !== targetPropertyId) return;
+        }
+        const res = await fetchPropertyDashboard(token, targetPropertyId);
+        if (requestSeqRef.current !== seq || propertyIdRef.current !== targetPropertyId) return;
+        setData(res);
+      } catch (err: unknown) {
+        if (requestSeqRef.current !== seq || propertyIdRef.current !== targetPropertyId) return;
+        if (err instanceof ApiError && err.status === 401) {
+          onUnauthorized();
+          return;
+        }
+        setError(err instanceof Error ? err.message : "Erro ao carregar dashboard.");
+      } finally {
+        if (requestSeqRef.current === seq && propertyIdRef.current === targetPropertyId) {
+          setLoading(false);
+        }
       }
-    }
-  }, [propertyId, token, onUnauthorized]);
+    },
+    [propertyId, token, onUnauthorized],
+  );
 
   useEffect(() => {
     void loadDashboard();
@@ -122,9 +130,9 @@ export function ExecutiveDashboard({
         </div>
         <button
           type="button"
-          onClick={() => void loadDashboard()}
+          onClick={() => void loadDashboard(true)}
           disabled={loading}
-          title="Atualizar indicadores"
+          title="Sincronizar satélite e atualizar indicadores"
           aria-label="Atualizar indicadores"
           className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-200 hover:border-emerald-500 transition-colors cursor-pointer"
         >
