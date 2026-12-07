@@ -3,6 +3,7 @@ from typing import Any
 from uuid import UUID, uuid4
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.application.ports.satellite_port import SatelliteCatalogPort
@@ -30,6 +31,9 @@ def process_plot_observation(
     effective_end = end_date or today
     effective_start = start_date or (effective_end - timedelta(days=30))
 
+    # Serializa processamento concorrente do mesmo talhão na transação
+    db.execute(select(PlotModel.id).where(PlotModel.id == plot_id).with_for_update()).first()
+
     scenes = catalog.search_scenes(
         geometry_geojson=geometry_geojson,
         start_date=effective_start,
@@ -55,17 +59,22 @@ def process_plot_observation(
         mask_result = evaluate_scl_mask(clip.scl)
 
         obs_id = uuid4()
-        db.add(
-            SatelliteObservationModel(
-                id=obs_id,
-                plot_id=plot_id,
-                scene_id=scene.scene_id,
-                captured_at=scene.captured_at,
-                valid_pixel_ratio=mask_result.valid_pixel_ratio,
-                status=mask_result.status,
-                created_at=now,
-            )
-        )
+        try:
+            with db.begin_nested():
+                db.add(
+                    SatelliteObservationModel(
+                        id=obs_id,
+                        plot_id=plot_id,
+                        scene_id=scene.scene_id,
+                        captured_at=scene.captured_at,
+                        valid_pixel_ratio=mask_result.valid_pixel_ratio,
+                        status=mask_result.status,
+                        created_at=now,
+                    )
+                )
+                db.flush()
+        except IntegrityError:
+            continue
 
         if mask_result.status == "VALID":
             indices = compute_vegetation_indices(clip, mask_result.valid_mask)
