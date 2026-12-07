@@ -99,6 +99,7 @@ def create_access_request(
         phone=payload.phone.strip() if payload.phone else None,
         interest=payload.interest.strip(),
         status="pending",
+        lgpd_consent_at=now,
         created_at=now,
     )
     db.add(model)

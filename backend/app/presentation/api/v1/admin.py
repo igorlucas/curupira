@@ -126,7 +126,7 @@ def approve_access_request(
         email=req.email,
         password_hash=password_hasher.hash(payload.password),
         role="user",
-        lgpd_consent_at=now,
+        lgpd_consent_at=req.lgpd_consent_at or req.created_at,
         created_at=now,
     )
     req.status = "approved"
