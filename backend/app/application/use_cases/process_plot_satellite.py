@@ -2,6 +2,7 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid4
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.application.ports.satellite_port import SatelliteCatalogPort
@@ -32,6 +33,18 @@ def process_plot_observation(
     now = datetime.now(UTC)
 
     for scene in scenes:
+        already_exists = (
+            db.execute(
+                select(SatelliteObservationModel.id).where(
+                    SatelliteObservationModel.plot_id == plot_id,
+                    SatelliteObservationModel.scene_id == scene.scene_id,
+                )
+            ).first()
+            is not None
+        )
+        if already_exists:
+            continue
+
         clip = catalog.read_band_clip(scene, geometry_geojson)
         mask_result = evaluate_scl_mask(clip.scl)
 

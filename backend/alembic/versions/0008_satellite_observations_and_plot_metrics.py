@@ -33,6 +33,7 @@ def upgrade() -> None:
         sa.Column("valid_pixel_ratio", sa.Float(), nullable=False),
         sa.Column("status", sa.String(length=24), nullable=False),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
+        sa.UniqueConstraint("plot_id", "scene_id", name="uq_satellite_observations_plot_scene"),
     )
     op.create_index(
         "ix_satellite_observations_plot_id", "satellite_observations", ["plot_id"]

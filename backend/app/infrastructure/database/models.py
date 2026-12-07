@@ -2,7 +2,7 @@ from datetime import datetime
 from uuid import UUID
 
 from geoalchemy2 import Geometry
-from sqlalchemy import DateTime, Float, ForeignKey, String
+from sqlalchemy import DateTime, Float, ForeignKey, String, UniqueConstraint
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -109,6 +109,9 @@ class SatelliteObservationModel(Base):
     """Registro de observação Sentinel-2 por talhão (VALID ou CLOUDY_SKIPPED)."""
 
     __tablename__ = "satellite_observations"
+    __table_args__ = (
+        UniqueConstraint("plot_id", "scene_id", name="uq_satellite_observations_plot_scene"),
+    )
 
     id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True)
     plot_id: Mapped[UUID] = mapped_column(
