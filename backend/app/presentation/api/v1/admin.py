@@ -163,11 +163,6 @@ def reject_access_request(
             status_code=status.HTTP_409_CONFLICT,
             detail="Solicitação já foi processada.",
         )
-    if req.lgpd_consent_at is None:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="Solicitação sem registro de consentimento LGPD não pode ser aprovada.",
-        )
     req.status = "rejected"
     db.commit()
     return AdminAccessRequestItem(
