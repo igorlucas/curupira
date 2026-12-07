@@ -257,21 +257,32 @@ export function AdminPanel({ token, onUnauthorized }: AdminPanelProps) {
             <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
               Usuários cadastrados
             </h3>
-            <button
-              type="button"
-              onClick={() => setShowCreateUser((v) => !v)}
-              className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 cursor-pointer"
-            >
-              {showCreateUser ? "Fechar formulário" : "+ Novo Usuário"}
-            </button>
+            {!showCreateUser && (
+              <button
+                type="button"
+                onClick={() => setShowCreateUser(true)}
+                className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 cursor-pointer"
+              >
+                + Novo Usuário
+              </button>
+            )}
           </div>
 
           {showCreateUser && (
-            <form
-              onSubmit={handleCreateUser}
-              autoComplete="off"
-              className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 grid gap-3 sm:grid-cols-5 items-end text-xs"
-            >
+            <div className="relative rounded-xl border border-slate-800 bg-slate-950/60 p-4 pt-8">
+              <button
+                type="button"
+                aria-label="Fechar formulário"
+                onClick={() => setShowCreateUser(false)}
+                className="absolute top-2.5 right-3 rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-white cursor-pointer"
+              >
+                ✕
+              </button>
+              <form
+                onSubmit={handleCreateUser}
+                autoComplete="off"
+                className="grid gap-3 sm:grid-cols-5 items-end text-xs"
+              >
               <div>
                 <label className="block text-slate-400 mb-1">Nome</label>
                 <input
@@ -325,7 +336,8 @@ export function AdminPanel({ token, onUnauthorized }: AdminPanelProps) {
               >
                 {creatingUser ? "Salvando..." : "Salvar Usuário"}
               </button>
-            </form>
+              </form>
+            </div>
           )}
 
           <ul className="divide-y divide-slate-800 rounded-xl border border-slate-800 bg-slate-950/60">
