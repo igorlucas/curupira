@@ -1,3 +1,12 @@
+import {
+  CheckIcon,
+  InboxStackIcon,
+  PencilSquareIcon,
+  TrashIcon,
+  UserPlusIcon,
+  UsersIcon,
+  XMarkIcon,
+} from "@heroicons/react/24/outline";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import {
   ApiError,
@@ -149,23 +158,25 @@ export function AdminPanel({ token, onUnauthorized }: AdminPanelProps) {
           <button
             type="button"
             onClick={() => setTab("requests")}
-            className={`rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer ${
               tab === "requests"
                 ? "bg-emerald-600 text-white"
                 : "border border-slate-700 text-slate-300 hover:bg-slate-800"
             }`}
           >
+            <InboxStackIcon className="h-4 w-4" aria-hidden="true" />
             Solicitações ({requests.filter((r) => r.status === "pending").length} pendentes)
           </button>
           <button
             type="button"
             onClick={() => setTab("users")}
-            className={`rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer ${
               tab === "users"
                 ? "bg-emerald-600 text-white"
                 : "border border-slate-700 text-slate-300 hover:bg-slate-800"
             }`}
           >
+            <UsersIcon className="h-4 w-4" aria-hidden="true" />
             Usuários ({users.length})
           </button>
         </div>
@@ -192,7 +203,21 @@ export function AdminPanel({ token, onUnauthorized }: AdminPanelProps) {
             {requests.map((req) => (
               <div
                 key={req.id}
-                className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-2 text-xs"
+                title={editingRequestId !== req.id ? "Clique duas vezes para editar" : undefined}
+                onDoubleClick={() => {
+                  if (editingRequestId === req.id) return;
+                  setConfirmDeleteRequestId(null);
+                  setEditingRequestId(req.id);
+                  setEditReqName(req.name);
+                  setEditReqOrg(req.organization ?? "");
+                  setEditReqPhone(req.phone ?? "");
+                  setEditReqInterest(req.interest);
+                }}
+                className={`rounded-xl border p-4 space-y-2 text-xs transition-colors ${
+                  editingRequestId === req.id
+                    ? "border-emerald-500/60 bg-slate-900/80"
+                    : "border-slate-800 bg-slate-950/60 hover:border-emerald-500/60 hover:bg-slate-900/90 cursor-pointer"
+                }`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
@@ -272,16 +297,20 @@ export function AdminPanel({ token, onUnauthorized }: AdminPanelProps) {
                             );
                           }
                         }}
-                        className="rounded bg-emerald-600 px-3 py-1 font-semibold text-white hover:bg-emerald-500 cursor-pointer"
+                        aria-label="Salvar solicitação"
+                        title="Salvar"
+                        className="inline-flex items-center justify-center rounded bg-emerald-600 p-2 text-white hover:bg-emerald-500 transition-colors cursor-pointer"
                       >
-                        Salvar
+                        <CheckIcon className="h-4 w-4" aria-hidden="true" />
                       </button>
                       <button
                         type="button"
+                        aria-label="Cancelar edição"
+                        title="Cancelar"
                         onClick={() => setEditingRequestId(null)}
-                        className="rounded border border-slate-700 px-2.5 py-1 text-slate-300 cursor-pointer"
+                        className="inline-flex items-center justify-center rounded border border-slate-700 p-2 text-slate-300 hover:border-slate-500 hover:text-white transition-colors cursor-pointer"
                       >
-                        Cancelar
+                        <XMarkIcon className="h-4 w-4" aria-hidden="true" />
                       </button>
                     </div>
                   </div>
@@ -324,15 +353,17 @@ export function AdminPanel({ token, onUnauthorized }: AdminPanelProps) {
                               setApprovingId(req.id);
                               setApprovePassword("");
                             }}
-                            className="rounded bg-emerald-600 px-3 py-1 font-semibold text-white hover:bg-emerald-500 cursor-pointer"
+                            className="inline-flex items-center gap-1 rounded bg-emerald-600 px-3 py-1 font-semibold text-white hover:bg-emerald-500 cursor-pointer"
                           >
+                            <CheckIcon className="h-3.5 w-3.5" aria-hidden="true" />
                             Aprovar
                           </button>
                           <button
                             type="button"
                             onClick={() => void handleReject(req.id)}
-                            className="rounded border border-rose-500/40 px-3 py-1 text-rose-300 hover:bg-rose-500/10 cursor-pointer"
+                            className="inline-flex items-center gap-1 rounded border border-rose-500/40 px-3 py-1 text-rose-300 hover:bg-rose-500/10 cursor-pointer"
                           >
+                            <XMarkIcon className="h-3.5 w-3.5" aria-hidden="true" />
                             Rejeitar
                           </button>
                         </>
@@ -340,6 +371,8 @@ export function AdminPanel({ token, onUnauthorized }: AdminPanelProps) {
 
                     <button
                       type="button"
+                      aria-label={`Editar solicitação de ${req.name}`}
+                      title="Editar"
                       onClick={() => {
                         setConfirmDeleteRequestId(null);
                         setEditingRequestId(req.id);
@@ -348,9 +381,9 @@ export function AdminPanel({ token, onUnauthorized }: AdminPanelProps) {
                         setEditReqPhone(req.phone ?? "");
                         setEditReqInterest(req.interest);
                       }}
-                      className="rounded border border-slate-700 px-2.5 py-1 text-slate-300 hover:bg-slate-800 cursor-pointer"
+                      className="rounded border border-slate-700 p-1.5 text-slate-300 hover:bg-slate-800 hover:text-white cursor-pointer"
                     >
-                      Editar
+                      <PencilSquareIcon className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
 
                     {confirmDeleteRequestId === req.id ? (
@@ -388,13 +421,15 @@ export function AdminPanel({ token, onUnauthorized }: AdminPanelProps) {
                     ) : (
                       <button
                         type="button"
+                        aria-label={`Excluir solicitação de ${req.name}`}
+                        title="Excluir"
                         onClick={() => {
                           setEditingRequestId(null);
                           setConfirmDeleteRequestId(req.id);
                         }}
-                        className="rounded border border-rose-500/40 px-2.5 py-1 text-rose-300 hover:bg-rose-500/10 cursor-pointer"
+                        className="rounded border border-rose-500/40 p-1.5 text-rose-300 hover:bg-rose-500/10 cursor-pointer"
                       >
-                        Excluir
+                        <TrashIcon className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
                     )}
                   </div>
@@ -412,10 +447,12 @@ export function AdminPanel({ token, onUnauthorized }: AdminPanelProps) {
             {!showCreateUser && (
               <button
                 type="button"
+                aria-label="Novo Usuário"
+                title="Novo Usuário"
                 onClick={() => setShowCreateUser(true)}
-                className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 cursor-pointer"
+                className="inline-flex items-center justify-center rounded-lg bg-emerald-600 p-2 text-white hover:bg-emerald-500 transition-colors cursor-pointer"
               >
-                + Novo Usuário
+                <UserPlusIcon className="h-4 w-4" aria-hidden="true" />
               </button>
             )}
           </div>
@@ -425,10 +462,11 @@ export function AdminPanel({ token, onUnauthorized }: AdminPanelProps) {
               <button
                 type="button"
                 aria-label="Fechar formulário"
+                title="Fechar"
                 onClick={() => setShowCreateUser(false)}
-                className="absolute top-2.5 right-3 rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-white cursor-pointer"
+                className="absolute top-2.5 right-3 rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-white transition-colors cursor-pointer"
               >
-                ✕
+                <XMarkIcon className="h-4 w-4" aria-hidden="true" />
               </button>
               <form
                 onSubmit={handleCreateUser}
@@ -484,9 +522,11 @@ export function AdminPanel({ token, onUnauthorized }: AdminPanelProps) {
               <button
                 type="submit"
                 disabled={creatingUser}
-                className="rounded bg-emerald-600 px-3 py-1.5 font-semibold text-white hover:bg-emerald-500 disabled:opacity-50 cursor-pointer"
+                aria-label="Salvar Usuário"
+                title={creatingUser ? "Salvando..." : "Salvar Usuário"}
+                className="inline-flex w-fit items-center justify-center rounded bg-emerald-600 p-2 text-white hover:bg-emerald-500 disabled:opacity-50 transition-colors cursor-pointer"
               >
-                {creatingUser ? "Salvando..." : "Salvar Usuário"}
+                <CheckIcon className="h-4 w-4" aria-hidden="true" />
               </button>
               <label className="sm:col-span-5 flex items-center gap-2 text-xs text-slate-300 cursor-pointer pt-1">
                 <input
@@ -501,9 +541,26 @@ export function AdminPanel({ token, onUnauthorized }: AdminPanelProps) {
             </div>
           )}
 
-          <ul className="divide-y divide-slate-800 rounded-xl border border-slate-800 bg-slate-950/60">
+          <div className="space-y-3">
             {users.map((u) => (
-              <li key={u.id} className="px-4 py-3 text-xs space-y-2">
+              <div
+                key={u.id}
+                title={editingUserId !== u.id ? "Clique duas vezes para editar" : undefined}
+                onDoubleClick={() => {
+                  if (editingUserId === u.id) return;
+                  setConfirmDeleteUserId(null);
+                  setEditingUserId(u.id);
+                  setEditUserName(u.name);
+                  setEditUserEmail(u.email);
+                  setEditUserRole(u.role === "admin" ? "admin" : "user");
+                  setEditUserPassword("");
+                }}
+                className={`rounded-xl border px-4 py-3 text-xs space-y-2 transition-colors ${
+                  editingUserId === u.id
+                    ? "border-emerald-500/60 bg-slate-900/80"
+                    : "border-slate-800 bg-slate-950/60 hover:border-emerald-500/60 hover:bg-slate-900/90 cursor-pointer"
+                }`}
+              >
                 {editingUserId === u.id ? (
                   <div className="grid gap-2 sm:grid-cols-5 items-end">
                     <input
@@ -559,16 +616,20 @@ export function AdminPanel({ token, onUnauthorized }: AdminPanelProps) {
                             );
                           }
                         }}
-                        className="rounded bg-emerald-600 px-2.5 py-1.5 font-semibold text-white hover:bg-emerald-500 cursor-pointer"
+                        aria-label="Salvar usuário"
+                        title="Salvar"
+                        className="inline-flex items-center justify-center rounded bg-emerald-600 p-2 text-white hover:bg-emerald-500 transition-colors cursor-pointer"
                       >
-                        Salvar
+                        <CheckIcon className="h-4 w-4" aria-hidden="true" />
                       </button>
                       <button
                         type="button"
+                        aria-label="Cancelar edição"
+                        title="Cancelar"
                         onClick={() => setEditingUserId(null)}
-                        className="rounded border border-slate-700 px-2.5 py-1.5 text-slate-300 cursor-pointer"
+                        className="inline-flex items-center justify-center rounded border border-slate-700 p-2 text-slate-300 hover:border-slate-500 hover:text-white transition-colors cursor-pointer"
                       >
-                        Cancelar
+                        <XMarkIcon className="h-4 w-4" aria-hidden="true" />
                       </button>
                     </div>
                   </div>
@@ -590,6 +651,8 @@ export function AdminPanel({ token, onUnauthorized }: AdminPanelProps) {
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
+                        aria-label={`Editar ${u.name}`}
+                        title="Editar"
                         onClick={() => {
                           setConfirmDeleteUserId(null);
                           setEditingUserId(u.id);
@@ -598,9 +661,9 @@ export function AdminPanel({ token, onUnauthorized }: AdminPanelProps) {
                           setEditUserRole(u.role === "admin" ? "admin" : "user");
                           setEditUserPassword("");
                         }}
-                        className="rounded border border-slate-700 px-2.5 py-1 text-slate-300 hover:bg-slate-800 cursor-pointer"
+                        className="rounded border border-slate-700 p-1.5 text-slate-300 hover:bg-slate-800 hover:text-white cursor-pointer"
                       >
-                        Editar
+                        <PencilSquareIcon className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
                       {confirmDeleteUserId === u.id ? (
                         <>
@@ -635,21 +698,23 @@ export function AdminPanel({ token, onUnauthorized }: AdminPanelProps) {
                       ) : (
                         <button
                           type="button"
+                          aria-label={`Excluir ${u.name}`}
+                          title="Excluir"
                           onClick={() => {
                             setEditingUserId(null);
                             setConfirmDeleteUserId(u.id);
                           }}
-                          className="rounded border border-rose-500/40 px-2.5 py-1 text-rose-300 hover:bg-rose-500/10 cursor-pointer"
+                          className="rounded border border-rose-500/40 p-1.5 text-rose-300 hover:bg-rose-500/10 cursor-pointer"
                         >
-                          Excluir
+                          <TrashIcon className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
                       )}
                     </div>
                   </div>
                 )}
-              </li>
+              </div>
             ))}
-          </ul>
+          </div>
         </div>
       )}
     </section>

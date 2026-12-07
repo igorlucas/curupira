@@ -1,3 +1,9 @@
+import {
+  ArrowUturnLeftIcon,
+  CheckIcon,
+  PencilSquareIcon,
+  TrashIcon,
+} from "@heroicons/react/24/outline";
 import L from "leaflet";
 import { type ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -415,8 +421,9 @@ export function PlotMapEditor({
             type="button"
             onClick={() => setDraftPoints((prev) => prev.slice(0, -1))}
             disabled={draftPoints.length === 0}
-            className="rounded-md border border-slate-700 px-2.5 py-1.5 text-slate-200 disabled:opacity-40 cursor-pointer"
+            className="inline-flex items-center gap-1 rounded-md border border-slate-700 px-2.5 py-1.5 text-slate-200 disabled:opacity-40 cursor-pointer"
           >
+            <ArrowUturnLeftIcon className="h-3.5 w-3.5" aria-hidden="true" />
             Desfazer Ponto
           </button>
           {drawMode === "plot" ? (
@@ -424,8 +431,9 @@ export function PlotMapEditor({
               type="button"
               onClick={handleSaveDrawn}
               disabled={busy || draftPoints.length < 3}
-              className="rounded-md bg-amber-500 px-3 py-1.5 font-semibold text-slate-950 disabled:opacity-40 cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-md bg-amber-500 px-3 py-1.5 font-semibold text-slate-950 disabled:opacity-40 cursor-pointer"
             >
+              <CheckIcon className="h-3.5 w-3.5" aria-hidden="true" />
               Salvar Talhão
             </button>
           ) : (
@@ -433,8 +441,9 @@ export function PlotMapEditor({
               type="button"
               onClick={handleSaveBoundary}
               disabled={busy || draftPoints.length < 3}
-              className="rounded-md bg-sky-500 px-3 py-1.5 font-semibold text-slate-950 disabled:opacity-40 cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-md bg-sky-500 px-3 py-1.5 font-semibold text-slate-950 disabled:opacity-40 cursor-pointer"
             >
+              <CheckIcon className="h-3.5 w-3.5" aria-hidden="true" />
               Salvar Perímetro
             </button>
           )}
@@ -541,7 +550,7 @@ export function PlotMapEditor({
                           mapRef.current?.panTo(geo.getBounds().getCenter());
                         }
                       }}
-                      className="text-left cursor-pointer hover:text-emerald-300 transition-colors"
+                      className="flex-1 text-left cursor-pointer hover:text-emerald-300 transition-colors"
                     >
                       <span className="font-medium text-white">{plot.name}</span>
                       <span className="ml-2 text-slate-400">
@@ -552,14 +561,16 @@ export function PlotMapEditor({
                       <button
                         type="button"
                         disabled={busy}
+                        aria-label={`Editar ${plot.name}`}
+                        title="Editar"
                         onClick={() => {
                           setConfirmDeletePlotId(null);
                           setEditingPlotId(plot.id);
                           setEditingPlotName(plot.name);
                         }}
-                        className="rounded border border-slate-700 px-2 py-1 text-slate-300 hover:bg-slate-800 cursor-pointer"
+                        className="rounded border border-slate-700 p-1.5 text-slate-300 hover:bg-slate-800 hover:text-white cursor-pointer"
                       >
-                        Editar
+                        <PencilSquareIcon className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
                       {confirmDeletePlotId === plot.id ? (
                         <>
@@ -604,13 +615,15 @@ export function PlotMapEditor({
                         <button
                           type="button"
                           disabled={busy}
+                          aria-label={`Excluir ${plot.name}`}
+                          title="Excluir"
                           onClick={() => {
                             setEditingPlotId(null);
                             setConfirmDeletePlotId(plot.id);
                           }}
-                          className="rounded border border-rose-500/40 px-2 py-1 text-rose-300 hover:bg-rose-500/10 cursor-pointer"
+                          className="rounded border border-rose-500/40 p-1.5 text-rose-300 hover:bg-rose-500/10 cursor-pointer"
                         >
-                          Excluir
+                          <TrashIcon className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
                       )}
                     </div>
