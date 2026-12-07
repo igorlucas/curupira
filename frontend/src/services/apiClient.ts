@@ -281,3 +281,23 @@ export function updateAdminUser(
 export function deleteAdminUser(token: string, userId: string): Promise<void> {
   return requestJson(`/api/v1/admin/users/${userId}`, { method: "DELETE" }, token);
 }
+
+
+export function fetchPropertyDashboard(
+  token: string,
+  propertyId: string,
+): Promise<import("../types/api").PropertyDashboardResponse> {
+  return requestJson(`/api/v1/properties/${propertyId}/dashboard`, {}, token);
+}
+
+export function updateAlertStatus(
+  token: string,
+  alertId: string,
+  status: "Novo" | "Inspeção Agendada" | "Resolvido",
+): Promise<import("../types/api").AlertItem> {
+  return requestJson(
+    `/api/v1/alerts/${alertId}`,
+    { method: "PATCH", body: JSON.stringify({ status }) },
+    token,
+  );
+}

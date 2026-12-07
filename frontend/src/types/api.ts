@@ -64,3 +64,39 @@ export interface Plot {
   warnings?: string[];
   created_at: string;
 }
+
+
+export interface AlertItem {
+  id: string;
+  property_id: string;
+  plot_id: string;
+  severity: "MODERADA" | "CRÍTICA";
+  status: "Novo" | "Inspeção Agendada" | "Resolvido";
+  drop_pct: number;
+  days_window: number;
+  message: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface MonthlyEvolutionItem {
+  month: string;
+  ndvi_mean: number;
+  delta_pct: number | null;
+}
+
+export interface PropertyDashboardResponse {
+  property_id: string;
+  property_name: string;
+  monitored_area_ha: number;
+  fire_risk_level: string;
+  fire_risk_score: number;
+  critical_plots_count: number;
+  vigor_loss_area_ha: number;
+  biomass_variation_pct: number;
+  biomass_note: string;
+  last_valid_observation_at: string | null;
+  is_stale: boolean;
+  monthly_evolution: MonthlyEvolutionItem[];
+  alerts: AlertItem[];
+}
