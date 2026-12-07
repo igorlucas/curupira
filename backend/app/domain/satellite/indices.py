@@ -2,6 +2,8 @@ from collections import defaultdict
 from dataclasses import dataclass
 from datetime import datetime
 
+import numpy as np
+
 from app.application.ports.satellite_port import BandClip
 
 EPSILON = 1e-6
@@ -25,41 +27,30 @@ class MonthlyEvolutionPoint:
     delta_pct: float | None
 
 
-def _clamp(value: float, low: float = -1.0, high: float = 1.0) -> float:
-    return max(low, min(high, value))
-
-
 def compute_vegetation_indices(
     clip: BandClip,
     valid_mask: list[list[bool]],
     eps: float = EPSILON,
 ) -> VegetationIndicesResult:
-    """Calcula NDVI e NDMI médios apenas nos pixels válidos da máscara SCL."""
-    ndvi_sum = 0.0
-    ndmi_sum = 0.0
-    count = 0
+    """Calcula NDVI e NDMI médios (vetorizado) apenas nos pixels válidos da máscara SCL."""
+    if not valid_mask or not valid_mask[0]:
+        raise ValueError("Nenhum pixel válido disponível para cálculo de NDVI/NDMI.")
 
-    for r_idx, mask_row in enumerate(valid_mask):
-        for c_idx, is_valid in enumerate(mask_row):
-            if not is_valid:
-                continue
-            b04 = clip.b04[r_idx][c_idx]
-            b08 = clip.b08[r_idx][c_idx]
-            b11 = clip.b11[r_idx][c_idx]
-
-            ndvi = _clamp((b08 - b04) / (b08 + b04 + eps))
-            ndmi = _clamp((b08 - b11) / (b08 + b11 + eps))
-
-            ndvi_sum += ndvi
-            ndmi_sum += ndmi
-            count += 1
-
+    mask_arr = np.asarray(valid_mask, dtype=bool)
+    count = int(np.count_nonzero(mask_arr))
     if count == 0:
         raise ValueError("Nenhum pixel válido disponível para cálculo de NDVI/NDMI.")
 
+    b04 = np.asarray(clip.b04, dtype=np.float64)[mask_arr]
+    b08 = np.asarray(clip.b08, dtype=np.float64)[mask_arr]
+    b11 = np.asarray(clip.b11, dtype=np.float64)[mask_arr]
+
+    ndvi = np.clip((b08 - b04) / (b08 + b04 + eps), -1.0, 1.0)
+    ndmi = np.clip((b08 - b11) / (b08 + b11 + eps), -1.0, 1.0)
+
     return VegetationIndicesResult(
-        ndvi_mean=ndvi_sum / count,
-        ndmi_mean=ndmi_sum / count,
+        ndvi_mean=float(np.mean(ndvi)),
+        ndmi_mean=float(np.mean(ndmi)),
         valid_pixel_count=count,
     )
 
