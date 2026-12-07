@@ -10,9 +10,15 @@ from app.application.ports.satellite_port import (
     SatelliteScene,
 )
 
-DEFAULT_COPERNICUS_STAC_URL = "https://catalogue.dataspace.copernicus.eu/stac"
+DEFAULT_COPERNICUS_STAC_URL = "https://earth-search.aws.element84.com/v1"
 DEFAULT_COLLECTION = "sentinel-2-l2a"
 REQUIRED_BANDS = ("B04", "B08", "B11", "SCL")
+BAND_ASSET_ALIASES: dict[str, tuple[str, ...]] = {
+    "B04": ("B04", "red"),
+    "B08": ("B08", "nir"),
+    "B11": ("B11", "swir16"),
+    "SCL": ("SCL", "scl"),
+}
 
 
 class CopernicusSTACAdapter(SatelliteCatalogPort):
@@ -71,11 +77,12 @@ class CopernicusSTACAdapter(SatelliteCatalogPort):
                 dt = item.datetime or datetime.now(UTC)
                 if dt.tzinfo is None:
                     dt = dt.replace(tzinfo=UTC)
-                assets = {
-                    band: item.assets[band].href
-                    for band in REQUIRED_BANDS
-                    if band in item.assets
-                }
+                assets: dict[str, str] = {}
+                for band in REQUIRED_BANDS:
+                    for alias in BAND_ASSET_ALIASES[band]:
+                        if alias in item.assets:
+                            assets[band] = item.assets[alias].href
+                            break
                 cloud_cover = item.properties.get("eo:cloud_cover")
                 scenes.append(
                     SatelliteScene(
