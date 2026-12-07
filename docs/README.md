@@ -1,0 +1,19 @@
+# Documentação de Negócios e Planejamento — Projeto Curupira
+
+Documentação voltada ao planejamento, visão de produto, modelagem e diretrizes de construção do projeto.
+
+## Visão do MVP
+
+Substituir análises manuais de mapas e relatórios por um **dashboard executivo** e **relatórios automáticos em PDF**, respondendo de forma clara onde a floresta cresce menos, onde há risco de incêndio, onde ocorreu degradação/perda de cobertura vegetal e qual talhão deve receber inspeção.
+
+## Estrutura de Documentação
+
+### Fase de Negócios
+- [01 - Comunicação: Alinhamento com Stakeholders, Objetivos e Expectativas](negocios/01-comunicacao-alinhamento.md)
+- [02 - Planejamento: Requisitos, Escopo, Metas, Recursos e Cronograma](negocios/02-planejamento.md)
+- [03 - Modelagem: Diagramas, Casos de Uso, Histórias de Usuário e Especificações Técnicas](negocios/03-modelagem.md)
+
+### Fase de Construção (Desenvolvimento)
+- [04 - Construção: Metodologia Ágil, GitHub Flow, Padrões SOLID e Backlog de Issues](engenharia/04-construcao-plano-execucao.md)
+- [05 - Viabilidade: TDD, BDD e DevOps no MVP](engenharia/05-viabilidade-tdd-bdd-devops.md)
+- [Guia de Contribuição (GitHub Flow)](../CONTRIBUTING.md)
