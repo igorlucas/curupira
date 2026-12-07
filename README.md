@@ -33,6 +33,8 @@ Copie o arquivo de exemplo na raiz do projeto:
 cp .env.example .env
 ```
 
+> **Nota:** O arquivo `.env` é necessário apenas na sua máquina local e **não deve ser comitado** (ele já está listado no `.gitignore`). O `.env.example` contém apenas valores fictícios de exemplo para referência.
+
 Principais variáveis (já preenchidas com valores padrão para desenvolvimento local em `.env.example`):
 
 - `DATABASE_URL`: string de conexão PostgreSQL/PostGIS
