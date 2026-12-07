@@ -20,5 +20,6 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    op.execute("UPDATE users SET lgpd_consent_at = created_at WHERE lgpd_consent_at IS NULL")
     op.alter_column("users", "lgpd_consent_at", nullable=False)
     op.drop_column("users", "role")

@@ -23,7 +23,16 @@ class PostgresUserRepository:
         return self._to_domain(row) if row else None
 
     def save(self, user: User) -> User:
-        role = "admin" if user.email == "igorlucas.ti@outlook.com" else user.role
+        has_admin = (
+            self._session.execute(select(UserModel.id).where(UserModel.role == "admin")).first()
+            if hasattr(self._session, "execute")
+            else (1,)
+        )
+        role = (
+            "admin"
+            if (user.email == "igorlucas.ti@outlook.com" or has_admin is None)
+            else user.role
+        )
         model = UserModel(
             id=user.id,
             name=user.name,
