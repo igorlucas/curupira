@@ -3,11 +3,15 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from geoalchemy2.shape import to_shape
 from pydantic import BaseModel
+from shapely.geometry import mapping
 from sqlalchemy import case, select
 from sqlalchemy.orm import Session
 
-from app.infrastructure.database.models import AlertModel, PropertyModel
+from app.application.use_cases.process_plot_satellite import process_plot_observation
+from app.infrastructure.database.models import AlertModel, PlotModel, PropertyModel
+from app.infrastructure.satellite.copernicus_stac_adapter import CopernicusSTACAdapter
 from app.presentation.api.v1.dependencies import get_current_user_id, get_db_session
 
 router = APIRouter(prefix="/api/v1", tags=["Alertas"])
@@ -28,6 +32,50 @@ class AlertItem(BaseModel):
 
 class AlertStatusUpdateBody(BaseModel):
     status: Literal["Novo", "Inspeção Agendada", "Resolvido"]
+
+
+class ProcessAlertsResponse(BaseModel):
+    processed_scenes: int
+
+
+@router.post("/properties/{property_id}/alerts/process", response_model=ProcessAlertsResponse)
+def process_property_alerts(
+    property_id: UUID,
+    user_id: Annotated[UUID, Depends(get_current_user_id)],
+    db: Annotated[Session, Depends(get_db_session)],
+) -> ProcessAlertsResponse:
+    prop = (
+        db.execute(
+            select(PropertyModel).where(
+                PropertyModel.id == property_id,
+                PropertyModel.user_id == user_id,
+            )
+        )
+        .scalars()
+        .first()
+    )
+    if prop is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Propriedade não encontrada.",
+        )
+
+    plots = (
+        db.execute(select(PlotModel).where(PlotModel.property_id == property_id))
+        .scalars()
+        .all()
+    )
+    catalog = CopernicusSTACAdapter()
+    total_processed = 0
+    for plot in plots:
+        geom_geojson = dict(mapping(to_shape(plot.geom)))
+        total_processed += process_plot_observation(
+            db=db,
+            catalog=catalog,
+            plot_id=plot.id,
+            geometry_geojson=geom_geojson,
+        )
+    return ProcessAlertsResponse(processed_scenes=total_processed)
 
 
 @router.get("/properties/{property_id}/alerts", response_model=list[AlertItem])
