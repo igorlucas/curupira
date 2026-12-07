@@ -1,4 +1,8 @@
-import { ArrowRightEndOnRectangleIcon, PaperAirplaneIcon } from "@heroicons/react/24/outline";
+import {
+  ArrowRightEndOnRectangleIcon,
+  GlobeAltIcon,
+  PaperAirplaneIcon,
+} from "@heroicons/react/24/outline";
 import { type FormEvent, useState } from "react";
 import { loginUser, submitAccessRequest } from "../../services/apiClient";
 
@@ -59,7 +63,8 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
   return (
     <div className="w-full max-w-md rounded-2xl border border-emerald-900/50 bg-slate-900/80 p-8 shadow-2xl">
       <div className="mb-6">
-        <p className="text-xs font-medium text-emerald-400">
+        <p className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-400">
+          <GlobeAltIcon className="h-4 w-4" aria-hidden="true" />
           Curupira - Silvicultura Inteligente
         </p>
         <h1 className="mt-3 text-2xl font-bold text-white">
