@@ -155,11 +155,14 @@ As issues abaixo representam o plano completo de execução para importação/ca
 ## 5. Status Atual de Execução (Marco 1 Concluído)
 
 - **Marco 1 — Concluído:** Infraestrutura Docker (`postgres` + PostGIS, `backend`, `frontend`), autenticação/perfil/privacidade, CRUD completo de propriedades (com perímetro GeoJSON e cálculo automático de área) e CRUD + importação (`GeoJSON`, `KML`, `Shapefile .zip`) de talhões com restrição espacial pelo perímetro.
+- **Evoluções Pós-Marco 1 — Concluídas:** Landing page pública, fluxo de solicitações de acesso (`POST /api/v1/access-requests`), painel administrativo de solicitações e usuários (`/api/v1/admin/*`), seletor de unidade de área (`ha`, `km²`, `m²`) e padronização visual com **Heroicons**.
 - **Marcos 2 a 5 — Pendentes:** Pipeline Sentinel-2/nuvens, indicadores/alertas/dashboard, relatórios IA/PDF e hardening de produção.
 
 ### Endpoints Implementados na API v1
 - **Saúde:** `GET /api/v1/health`
 - **Autenticação & Perfil:** `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `GET /api/v1/auth/me`, `PATCH /api/v1/auth/me`
+- **Solicitações de Acesso:** `POST /api/v1/access-requests`
+- **Administração:** `GET /api/v1/admin/access-requests`, `PATCH /api/v1/admin/access-requests/{request_id}`, `DELETE /api/v1/admin/access-requests/{request_id}`, `POST /api/v1/admin/access-requests/{request_id}/approve`, `POST /api/v1/admin/access-requests/{request_id}/reject`, `GET /api/v1/admin/users`, `POST /api/v1/admin/users`, `PATCH /api/v1/admin/users/{user_id}`, `DELETE /api/v1/admin/users/{user_id}`
 - **Privacidade (LGPD):** `GET /api/v1/privacy/export`, `DELETE /api/v1/privacy/account`
 - **Propriedades:** `POST /api/v1/properties`, `GET /api/v1/properties`, `GET /api/v1/properties/{property_id}`, `PATCH /api/v1/properties/{property_id}`, `DELETE /api/v1/properties/{property_id}`
 - **Talhões:** `POST /api/v1/properties/{property_id}/plots/import`, `POST /api/v1/properties/{property_id}/plots`, `GET /api/v1/properties/{property_id}/plots`, `PATCH /api/v1/properties/{property_id}/plots/{plot_id}`, `DELETE /api/v1/properties/{property_id}/plots/{plot_id}`

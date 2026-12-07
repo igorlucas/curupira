@@ -420,3 +420,9 @@ Durante a entrega do **Marco 1**, as seguintes regras foram consolidadas entre b
    - Talhões suportam desenho no mapa (com validação de nome ao clicar em **Salvar Talhão**), importação em lote, edição de nome, exclusão com confirmação e destaque/popup no mapa ao clicar na lista.
 4. **Conta e Privacidade (LGPD):**
    - Tela dedicada de Conta (`Minha Conta`) com edição de perfil (mínimo 2 caracteres após `strip()`), exportação de dados do titular e exclusão de conta.
+5. **Controle de Acesso, Solicitações e Painel Administrativo:**
+   - Entrada na plataforma controlada por solicitação de acesso (`POST /api/v1/access-requests`) com empresa, telefone, interesse e consentimento LGPD (`lgpd_consent_at`).
+   - Papel `role` (`user` | `admin`) em `users` e painel administrativo (`/api/v1/admin/*`) para aprovar, rejeitar, editar e excluir solicitações, além de criar, editar e excluir usuários.
+   - Proteção concorrente (`SELECT ... FOR UPDATE`) contra remoção ou rebaixamento do último administrador e tratamento de e-mail duplicado (`409 Conflict`).
+6. **Padronização de UX/UI no Frontend:**
+   - Landing page pública (`HomePage`), seletor global de unidade de área (`ha`, `km²`, `m²`) e biblioteca **Heroicons** (`@heroicons/react`) com ações *icon-only*, tooltips, estados *hover* padronizados e duplo clique para edição nas listas administrativas.
