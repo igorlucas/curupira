@@ -1,4 +1,4 @@
-import { type FormEvent, useRef, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { ApiError, createProperty, deleteProperty, updateProperty } from "../../services/apiClient";
 import type { Property } from "../../types/api";
 import { type AreaUnit, formatArea } from "../../utils/geo";
@@ -36,7 +36,16 @@ export function PropertiesSidebar({
   const [savingEdit, setSavingEdit] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [actionsVisibleId, setActionsVisibleId] = useState<string | null>(null);
   const deletingIdsRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    if (!actionsVisibleId) return;
+    const timer = window.setTimeout(() => {
+      setActionsVisibleId(null);
+    }, 60_000);
+    return () => window.clearTimeout(timer);
+  }, [actionsVisibleId]);
   const [error, setError] = useState<string | null>(null);
 
   async function handleBoundaryFile(e: React.ChangeEvent<HTMLInputElement>) {
@@ -188,6 +197,8 @@ export function PropertiesSidebar({
                       <button
                         type="button"
                         onClick={() => onSelect(prop.id)}
+                        onDoubleClick={() => setActionsVisibleId(prop.id)}
+                        title="Clique duas vezes para editar ou excluir"
                         className="flex-1 text-left cursor-pointer"
                       >
                         <div className="font-semibold">{prop.name}</div>
@@ -195,74 +206,76 @@ export function PropertiesSidebar({
                           Área declarada: {formatArea(prop.total_area_ha, areaUnit)}
                         </div>
                       </button>
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            onSelect(prop.id);
-                            setConfirmDeleteId(null);
-                            setEditingId(prop.id);
-                            setEditName(prop.name);
-                            setEditAreaHa(String(prop.total_area_ha));
-                          }}
-                          className="rounded border border-slate-700 px-2 py-0.5 text-[11px] text-slate-300 hover:border-emerald-500 cursor-pointer"
-                        >
-                          Editar
-                        </button>
-                        {confirmDeleteId === prop.id ? (
-                          <>
-                            <button
-                              type="button"
-                              disabled={deletingId === prop.id}
-                              onClick={async () => {
-                                if (deletingIdsRef.current.has(prop.id)) return;
-                                deletingIdsRef.current.add(prop.id);
-                                setError(null);
-                                setDeletingId(prop.id);
-                                try {
-                                  await deleteProperty(token, prop.id);
-                                  setConfirmDeleteId(null);
-                                  onDeleted(prop.id, token);
-                                } catch (err: unknown) {
-                                  if (err instanceof ApiError && err.status === 401) {
-                                    onUnauthorized();
-                                    return;
-                                  }
-                                  setError(
-                                    err instanceof Error
-                                      ? err.message
-                                      : "Erro ao excluir propriedade.",
-                                  );
-                                } finally {
-                                  deletingIdsRef.current.delete(prop.id);
-                                  setDeletingId(null);
-                                }
-                              }}
-                              className="rounded bg-rose-600 px-2 py-0.5 text-[11px] font-semibold text-white hover:bg-rose-500 disabled:opacity-50 cursor-pointer"
-                            >
-                              {deletingId === prop.id ? "..." : "Confirmar"}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setConfirmDeleteId(null)}
-                              className="rounded border border-slate-700 px-2 py-0.5 text-[11px] text-slate-300 cursor-pointer"
-                            >
-                              Cancelar
-                            </button>
-                          </>
-                        ) : (
+                      {actionsVisibleId === prop.id && (
+                        <div className="flex items-center gap-1.5">
                           <button
                             type="button"
                             onClick={() => {
-                              setEditingId(null);
-                              setConfirmDeleteId(prop.id);
+                              onSelect(prop.id);
+                              setConfirmDeleteId(null);
+                              setEditingId(prop.id);
+                              setEditName(prop.name);
+                              setEditAreaHa(String(prop.total_area_ha));
                             }}
-                            className="rounded border border-rose-500/40 px-2 py-0.5 text-[11px] text-rose-300 hover:bg-rose-500/10 cursor-pointer"
+                            className="rounded border border-slate-700 px-2 py-0.5 text-[11px] text-slate-300 hover:border-emerald-500 cursor-pointer"
                           >
-                            Excluir
+                            Editar
                           </button>
-                        )}
-                      </div>
+                          {confirmDeleteId === prop.id ? (
+                            <>
+                              <button
+                                type="button"
+                                disabled={deletingId === prop.id}
+                                onClick={async () => {
+                                  if (deletingIdsRef.current.has(prop.id)) return;
+                                  deletingIdsRef.current.add(prop.id);
+                                  setError(null);
+                                  setDeletingId(prop.id);
+                                  try {
+                                    await deleteProperty(token, prop.id);
+                                    setConfirmDeleteId(null);
+                                    onDeleted(prop.id, token);
+                                  } catch (err: unknown) {
+                                    if (err instanceof ApiError && err.status === 401) {
+                                      onUnauthorized();
+                                      return;
+                                    }
+                                    setError(
+                                      err instanceof Error
+                                        ? err.message
+                                        : "Erro ao excluir propriedade.",
+                                    );
+                                  } finally {
+                                    deletingIdsRef.current.delete(prop.id);
+                                    setDeletingId(null);
+                                  }
+                                }}
+                                className="rounded bg-rose-600 px-2 py-0.5 text-[11px] font-semibold text-white hover:bg-rose-500 disabled:opacity-50 cursor-pointer"
+                              >
+                                {deletingId === prop.id ? "..." : "Confirmar"}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteId(null)}
+                                className="rounded border border-slate-700 px-2 py-0.5 text-[11px] text-slate-300 cursor-pointer"
+                              >
+                                Cancelar
+                              </button>
+                            </>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingId(null);
+                                setConfirmDeleteId(prop.id);
+                              }}
+                              className="rounded border border-rose-500/40 px-2 py-0.5 text-[11px] text-rose-300 hover:bg-rose-500/10 cursor-pointer"
+                            >
+                              Excluir
+                            </button>
+                          )}
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
