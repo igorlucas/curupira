@@ -134,13 +134,17 @@ export function ExecutiveDashboard({
           disabled={loading}
           title="Sincronizar satélite e atualizar indicadores"
           aria-label="Atualizar indicadores"
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-200 hover:border-emerald-500 transition-colors cursor-pointer"
+          className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs transition-colors ${
+            loading
+              ? "border-emerald-500/50 bg-emerald-500/10 text-emerald-300 cursor-wait"
+              : "border-slate-700 text-slate-200 hover:border-emerald-500 cursor-pointer"
+          }`}
         >
           <ArrowPathIcon
             className={`h-4 w-4 ${loading ? "animate-spin" : ""}`}
             aria-hidden="true"
           />
-          Atualizar
+          {loading ? "Atualizando..." : "Atualizar"}
         </button>
       </div>
 
