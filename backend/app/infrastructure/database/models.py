@@ -2,7 +2,7 @@ from datetime import datetime
 from uuid import UUID
 
 from geoalchemy2 import Geometry
-from sqlalchemy import DateTime, Float, ForeignKey, String
+from sqlalchemy import DateTime, Float, ForeignKey, String, UniqueConstraint
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -102,4 +102,50 @@ class AccessRequestModel(Base):
     lgpd_consent_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class SatelliteObservationModel(Base):
+    """Registro de observação Sentinel-2 por talhão (VALID ou CLOUDY_SKIPPED)."""
+
+    __tablename__ = "satellite_observations"
+    __table_args__ = (
+        UniqueConstraint("plot_id", "scene_id", name="uq_satellite_observations_plot_scene"),
+    )
+
+    id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True)
+    plot_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("plots.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    scene_id: Mapped[str] = mapped_column(String(120), nullable=False)
+    captured_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    valid_pixel_ratio: Mapped[float] = mapped_column(Float, nullable=False)
+    status: Mapped[str] = mapped_column(String(24), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class PlotMetricModel(Base):
+    """Série histórica de índices vegetativos (NDVI/NDMI) por talhão."""
+
+    __tablename__ = "plot_metrics"
+
+    id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True)
+    plot_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("plots.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    observation_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("satellite_observations.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    captured_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    ndvi_mean: Mapped[float] = mapped_column(Float, nullable=False)
+    ndmi_mean: Mapped[float] = mapped_column(Float, nullable=False)
+    valid_pixel_count: Mapped[int] = mapped_column(nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
