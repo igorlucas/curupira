@@ -1,3 +1,4 @@
+import { ArrowRightEndOnRectangleIcon, PaperAirplaneIcon } from "@heroicons/react/24/outline";
 import { type FormEvent, useState } from "react";
 import { loginUser, submitAccessRequest } from "../../services/apiClient";
 
@@ -197,8 +198,13 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
           <button
             type="submit"
             disabled={submitting}
-            className="w-full rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-500 disabled:opacity-50 cursor-pointer"
+            className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-500 disabled:opacity-50 cursor-pointer"
           >
+            {mode === "login" ? (
+              <ArrowRightEndOnRectangleIcon className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <PaperAirplaneIcon className="h-4 w-4" aria-hidden="true" />
+            )}
             {submitting
               ? "Enviando..."
               : mode === "login"

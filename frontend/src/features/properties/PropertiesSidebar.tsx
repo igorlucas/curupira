@@ -1,3 +1,11 @@
+import {
+  ArrowUpTrayIcon,
+  CheckIcon,
+  PencilSquareIcon,
+  PlusIcon,
+  TrashIcon,
+  XMarkIcon,
+} from "@heroicons/react/24/outline";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { ApiError, createProperty, deleteProperty, updateProperty } from "../../services/apiClient";
 import type { Property } from "../../types/api";
@@ -29,6 +37,7 @@ export function PropertiesSidebar({
   const [name, setName] = useState("");
   const [boundary, setBoundary] = useState<GeoJSON.GeoJsonObject | null>(null);
   const [boundaryName, setBoundaryName] = useState<string | null>(null);
+  const [showCreateForm, setShowCreateForm] = useState(false);
   const [creating, setCreating] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
@@ -147,8 +156,8 @@ export function PropertiesSidebar({
                   key={prop.id}
                   className={`rounded-xl border px-3 py-2.5 text-sm transition-colors ${
                     active
-                      ? "border-emerald-500 bg-emerald-500/10 text-white"
-                      : "border-slate-800 bg-slate-950/60 text-slate-300 hover:border-slate-700"
+                      ? "border-emerald-500 bg-emerald-500/10 text-white shadow-sm shadow-emerald-950/40 hover:border-emerald-400 hover:bg-emerald-500/15"
+                      : "border-slate-800 bg-slate-950/60 text-slate-300 hover:border-emerald-500/60 hover:bg-slate-900/90 hover:text-white cursor-pointer"
                   }`}
                 >
                   {isEditing ? (
@@ -179,15 +188,17 @@ export function PropertiesSidebar({
                         <button
                           type="submit"
                           disabled={savingEdit}
-                          className="rounded bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white cursor-pointer"
+                          className="inline-flex items-center gap-1 rounded bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white cursor-pointer"
                         >
+                          <CheckIcon className="h-3.5 w-3.5" aria-hidden="true" />
                           {savingEdit ? "Salvando..." : "Salvar"}
                         </button>
                         <button
                           type="button"
                           onClick={() => setEditingId(null)}
-                          className="rounded border border-slate-700 px-2.5 py-1 text-xs text-slate-300 cursor-pointer"
+                          className="inline-flex items-center gap-1 rounded border border-slate-700 px-2.5 py-1 text-xs text-slate-300 cursor-pointer"
                         >
+                          <XMarkIcon className="h-3.5 w-3.5" aria-hidden="true" />
                           Cancelar
                         </button>
                       </div>
@@ -247,6 +258,8 @@ export function PropertiesSidebar({
                         >
                           <button
                             type="button"
+                            aria-label={`Editar ${prop.name}`}
+                            title="Editar"
                             onClick={() => {
                               onSelect(prop.id);
                               setConfirmDeleteId(null);
@@ -254,9 +267,9 @@ export function PropertiesSidebar({
                               setEditName(prop.name);
                               setEditAreaHa(String(prop.total_area_ha));
                             }}
-                            className="rounded border border-slate-700 px-2 py-0.5 text-[11px] text-slate-300 hover:border-emerald-500 cursor-pointer"
+                            className="rounded border border-slate-700 p-1 text-slate-300 hover:border-emerald-500 hover:text-white cursor-pointer"
                           >
-                            Editar
+                            <PencilSquareIcon className="h-3.5 w-3.5" aria-hidden="true" />
                           </button>
                           {confirmDeleteId === prop.id ? (
                             <>
@@ -302,13 +315,15 @@ export function PropertiesSidebar({
                           ) : (
                             <button
                               type="button"
+                              aria-label={`Excluir ${prop.name}`}
+                              title="Excluir"
                               onClick={() => {
                                 setEditingId(null);
                                 setConfirmDeleteId(prop.id);
                               }}
-                              className="rounded border border-rose-500/40 px-2 py-0.5 text-[11px] text-rose-300 hover:bg-rose-500/10 cursor-pointer"
+                              className="rounded border border-rose-500/40 p-1 text-rose-300 hover:bg-rose-500/10 cursor-pointer"
                             >
-                              Excluir
+                              <TrashIcon className="h-3.5 w-3.5" aria-hidden="true" />
                             </button>
                           )}
                         </div>
@@ -322,39 +337,80 @@ export function PropertiesSidebar({
         </div>
       </div>
 
-      <form onSubmit={handleCreate} className="border-t border-slate-800 pt-4 space-y-3">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-          Nova Propriedade
-        </h3>
-        <input
-          type="text"
-          required
-          minLength={2}
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder="Nome da propriedade (ex.: Fazenda Cassol)"
-          className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white focus:border-emerald-500 focus:outline-none"
-        />
-        <label className="block rounded-lg border border-dashed border-slate-700 bg-slate-950/60 px-3 py-2 text-xs text-slate-300 hover:border-sky-500 cursor-pointer">
-          {boundaryName
-            ? `Perímetro: ${boundaryName}`
-            : "+ Perímetro da propriedade (GeoJSON opcional)"}
-          <input
-            type="file"
-            accept=".geojson,.json"
-            onChange={handleBoundaryFile}
-            className="hidden"
-          />
-        </label>
-        {error && <p className="text-xs text-rose-400">{error}</p>}
-        <button
-          type="submit"
-          disabled={creating}
-          className="w-full rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50 cursor-pointer"
-        >
-          {creating ? "Salvando..." : "+ Cadastrar Propriedade"}
-        </button>
-      </form>
+      <div className="border-t border-slate-800 pt-4 space-y-3">
+        <div className="flex items-center justify-between">
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+            Nova Propriedade
+          </h3>
+          {!showCreateForm && (
+            <button
+              type="button"
+              aria-label="Nova Propriedade"
+              title="Nova Propriedade"
+              onClick={() => setShowCreateForm(true)}
+              className="inline-flex items-center justify-center rounded-lg bg-emerald-600 p-1.5 text-white hover:bg-emerald-500 transition-colors cursor-pointer"
+            >
+              <PlusIcon className="h-4 w-4" aria-hidden="true" />
+            </button>
+          )}
+        </div>
+
+        {showCreateForm && (
+          <form onSubmit={handleCreate} className="space-y-3">
+            <input
+              type="text"
+              autoFocus
+              required
+              minLength={2}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Nome da propriedade (ex.: Fazenda Cassol)"
+              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white focus:border-emerald-500 focus:outline-none"
+            />
+            <label className="flex items-center gap-2 rounded-lg border border-dashed border-slate-700 bg-slate-950/60 px-3 py-2 text-xs text-slate-300 hover:border-sky-500 transition-colors cursor-pointer">
+              <ArrowUpTrayIcon className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
+              <span className="truncate">
+                {boundaryName ? `Perímetro: ${boundaryName}` : "Perímetro (GeoJSON opcional)"}
+              </span>
+              <input
+                type="file"
+                accept=".geojson,.json"
+                onChange={handleBoundaryFile}
+                className="hidden"
+              />
+            </label>
+            {error && <p className="text-xs text-rose-400">{error}</p>}
+            <div className="flex items-center gap-2">
+              <button
+                type="submit"
+                disabled={creating}
+                aria-label="Salvar Propriedade"
+                title={creating ? "Salvando..." : "Salvar Propriedade"}
+                className="inline-flex items-center justify-center rounded-lg bg-emerald-600 p-2 text-white hover:bg-emerald-500 disabled:opacity-50 transition-colors cursor-pointer"
+              >
+                <CheckIcon className="h-4 w-4" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                disabled={creating}
+                aria-label="Cancelar cadastro"
+                title="Cancelar"
+                onClick={(e) => {
+                  setName("");
+                  setBoundary(null);
+                  setBoundaryName(null);
+                  setError(null);
+                  setShowCreateForm(false);
+                  e.currentTarget.form?.reset();
+                }}
+                className="inline-flex items-center justify-center rounded-lg border border-slate-700 p-2 text-slate-300 hover:border-slate-500 hover:text-white disabled:opacity-50 transition-colors cursor-pointer"
+              >
+                <XMarkIcon className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+          </form>
+        )}
+      </div>
     </aside>
   );
 }

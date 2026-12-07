@@ -1,3 +1,11 @@
+import {
+  ArrowLeftIcon,
+  ArrowRightStartOnRectangleIcon,
+  GlobeAltIcon,
+  MapIcon,
+  ShieldCheckIcon,
+  UserCircleIcon,
+} from "@heroicons/react/24/outline";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AccountPanel } from "./features/account/AccountPanel";
 import { AdminPanel } from "./features/admin/AdminPanel";
@@ -154,9 +162,10 @@ export function App() {
           <button
             type="button"
             onClick={() => setShowAuth(false)}
-            className="mb-3 text-xs text-slate-400 hover:text-white cursor-pointer"
+            className="mb-3 inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-white cursor-pointer"
           >
-            ← Voltar para início
+            <ArrowLeftIcon className="h-3.5 w-3.5" aria-hidden="true" />
+            Voltar para início
           </button>
           <AuthPanel onAuthenticated={handleAuthenticated} />
         </div>
@@ -173,7 +182,10 @@ export function App() {
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
       <header className="border-b border-slate-800 bg-slate-900/80 px-6 py-3 flex items-center justify-between">
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5">
+          <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-500/15 border border-emerald-500/40 text-emerald-400">
+            <GlobeAltIcon className="h-4 w-4" aria-hidden="true" />
+          </span>
           <span className="text-sm font-semibold text-white">
             Curupira - Silvicultura Inteligente
           </span>
@@ -187,9 +199,9 @@ export function App() {
               onChange={(e) => setAreaUnit(e.target.value as AreaUnit)}
               className="rounded-md border border-slate-700 bg-slate-950 px-2 py-1 text-slate-200 focus:border-emerald-500 focus:outline-none"
             >
-              <option value="ha">Hectares (ha)</option>
-              <option value="km2">Quilômetros² (km²)</option>
-              <option value="m2">Metros² (m²)</option>
+              <option value="ha">ha</option>
+              <option value="km2">km²</option>
+              <option value="m2">m²</option>
             </select>
           </label>
           {health && (
@@ -200,24 +212,45 @@ export function App() {
           <button
             type="button"
             onClick={() => setActiveView((prev) => (prev === "account" ? "map" : "account"))}
-            className="rounded-lg border border-slate-700 px-3 py-1.5 text-slate-200 hover:border-emerald-500 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-1.5 text-slate-200 hover:border-emerald-500 cursor-pointer"
           >
-            {activeView === "account" ? "Voltar ao Mapa" : "Minha Conta"}
+            {activeView === "account" ? (
+              <>
+                <MapIcon className="h-4 w-4" aria-hidden="true" />
+                Voltar ao Mapa
+              </>
+            ) : (
+              <>
+                <UserCircleIcon className="h-4 w-4" aria-hidden="true" />
+                Minha Conta
+              </>
+            )}
           </button>
           {userRole === "admin" && (
             <button
               type="button"
               onClick={() => setActiveView((prev) => (prev === "admin" ? "map" : "admin"))}
-              className="rounded-lg border border-sky-500/40 bg-sky-500/10 px-3 py-1.5 text-xs font-medium text-sky-300 hover:bg-sky-500/20 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-sky-500/40 bg-sky-500/10 px-3 py-1.5 text-xs font-medium text-sky-300 hover:bg-sky-500/20 cursor-pointer"
             >
-              {activeView === "admin" ? "Voltar ao Mapa" : "Administração"}
+              {activeView === "admin" ? (
+                <>
+                  <MapIcon className="h-4 w-4" aria-hidden="true" />
+                  Voltar ao Mapa
+                </>
+              ) : (
+                <>
+                  <ShieldCheckIcon className="h-4 w-4" aria-hidden="true" />
+                  Administração
+                </>
+              )}
             </button>
           )}
           <button
             type="button"
             onClick={handleLogout}
-            className="rounded-lg border border-slate-700 px-3 py-1.5 text-slate-200 hover:border-rose-500 hover:text-rose-300 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-1.5 text-slate-200 hover:border-rose-500 hover:text-rose-300 cursor-pointer"
           >
+            <ArrowRightStartOnRectangleIcon className="h-4 w-4" aria-hidden="true" />
             Sair
           </button>
         </div>
