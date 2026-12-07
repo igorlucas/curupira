@@ -348,6 +348,13 @@ def update_user_by_admin(
     if payload.name is not None:
         user.name = payload.name
     if payload.role is not None:
+        if user.role == "admin" and payload.role != "admin":
+            admin_ids = db.execute(select(UserModel.id).where(UserModel.role == "admin")).all()
+            if len(admin_ids) <= 1:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Não é possível rebaixar o único administrador do sistema.",
+                )
         user.role = payload.role
     if payload.password is not None:
         user.password_hash = password_hasher.hash(payload.password)
