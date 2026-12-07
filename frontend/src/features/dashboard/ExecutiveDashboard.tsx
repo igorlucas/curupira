@@ -6,7 +6,7 @@ import {
   FireIcon,
   MapPinIcon,
 } from "@heroicons/react/24/outline";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ApiError,
   fetchPropertyDashboard,
@@ -39,25 +39,36 @@ export function ExecutiveDashboard({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [updatingAlertId, setUpdatingAlertId] = useState<string | null>(null);
+  const requestSeqRef = useRef(0);
+  const propertyIdRef = useRef(propertyId);
+  propertyIdRef.current = propertyId;
 
   const loadDashboard = useCallback(async () => {
-    if (!propertyId) {
+    const seq = ++requestSeqRef.current;
+    const targetPropertyId = propertyId;
+    if (!targetPropertyId) {
       setData(null);
+      setLoading(false);
       return;
     }
+    setData((prev) => (prev?.property_id === targetPropertyId ? prev : null));
     setLoading(true);
     setError(null);
     try {
-      const res = await fetchPropertyDashboard(token, propertyId);
+      const res = await fetchPropertyDashboard(token, targetPropertyId);
+      if (requestSeqRef.current !== seq || propertyIdRef.current !== targetPropertyId) return;
       setData(res);
     } catch (err: unknown) {
+      if (requestSeqRef.current !== seq || propertyIdRef.current !== targetPropertyId) return;
       if (err instanceof ApiError && err.status === 401) {
         onUnauthorized();
         return;
       }
       setError(err instanceof Error ? err.message : "Erro ao carregar dashboard.");
     } finally {
-      setLoading(false);
+      if (requestSeqRef.current === seq && propertyIdRef.current === targetPropertyId) {
+        setLoading(false);
+      }
     }
   }, [propertyId, token, onUnauthorized]);
 
@@ -69,11 +80,14 @@ export function ExecutiveDashboard({
     alertId: string,
     nextStatus: AlertItem["status"],
   ) {
+    const targetPropertyId = propertyId;
     setUpdatingAlertId(alertId);
     try {
       await updateAlertStatus(token, alertId, nextStatus);
+      if (propertyIdRef.current !== targetPropertyId) return;
       await loadDashboard();
     } catch (err: unknown) {
+      if (propertyIdRef.current !== targetPropertyId) return;
       if (err instanceof ApiError && err.status === 401) {
         onUnauthorized();
         return;
