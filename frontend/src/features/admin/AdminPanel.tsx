@@ -3,9 +3,11 @@ import {
   ApiError,
   approveAccessRequest,
   createAdminUser,
+  deleteAdminAccessRequest,
   listAdminAccessRequests,
   listAdminUsers,
   rejectAccessRequest,
+  updateAdminAccessRequest,
 } from "../../services/apiClient";
 import type { AdminAccessRequest, AdminUser } from "../../types/api";
 
@@ -24,6 +26,12 @@ export function AdminPanel({ token, onUnauthorized }: AdminPanelProps) {
 
   const [approvingId, setApprovingId] = useState<string | null>(null);
   const [approvePassword, setApprovePassword] = useState("");
+  const [editingRequestId, setEditingRequestId] = useState<string | null>(null);
+  const [editReqName, setEditReqName] = useState("");
+  const [editReqOrg, setEditReqOrg] = useState("");
+  const [editReqPhone, setEditReqPhone] = useState("");
+  const [editReqInterest, setEditReqInterest] = useState("");
+  const [confirmDeleteRequestId, setConfirmDeleteRequestId] = useState<string | null>(null);
 
   const [newName, setNewName] = useState("");
   const [newEmail, setNewEmail] = useState("");
@@ -194,56 +202,185 @@ export function AdminPanel({ token, onUnauthorized }: AdminPanelProps) {
                 </div>
                 <p className="text-slate-300">{req.interest}</p>
 
-                {req.status === "pending" && (
+                {editingRequestId === req.id ? (
+                  <div className="pt-2 space-y-2 border-t border-slate-800">
+                    <div className="grid gap-2 sm:grid-cols-3">
+                      <input
+                        type="text"
+                        value={editReqName}
+                        onChange={(e) => setEditReqName(e.target.value)}
+                        placeholder="Nome"
+                        className="rounded border border-slate-700 bg-slate-900 px-2.5 py-1 text-white"
+                      />
+                      <input
+                        type="text"
+                        value={editReqOrg}
+                        onChange={(e) => setEditReqOrg(e.target.value)}
+                        placeholder="Empresa (opcional)"
+                        className="rounded border border-slate-700 bg-slate-900 px-2.5 py-1 text-white"
+                      />
+                      <input
+                        type="text"
+                        value={editReqPhone}
+                        onChange={(e) => setEditReqPhone(e.target.value)}
+                        placeholder="Telefone (opcional)"
+                        className="rounded border border-slate-700 bg-slate-900 px-2.5 py-1 text-white"
+                      />
+                    </div>
+                    <textarea
+                      rows={2}
+                      value={editReqInterest}
+                      onChange={(e) => setEditReqInterest(e.target.value)}
+                      className="w-full rounded border border-slate-700 bg-slate-900 px-2.5 py-1 text-white"
+                    />
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          setError(null);
+                          setFeedback(null);
+                          try {
+                            await updateAdminAccessRequest(token, req.id, {
+                              name: editReqName,
+                              organization: editReqOrg.trim() || null,
+                              phone: editReqPhone.trim() || null,
+                              interest: editReqInterest,
+                            });
+                            setEditingRequestId(null);
+                            setFeedback("Solicitação atualizada com sucesso.");
+                            await loadData();
+                          } catch (err: unknown) {
+                            setError(
+                              err instanceof Error
+                                ? err.message
+                                : "Erro ao atualizar solicitação.",
+                            );
+                          }
+                        }}
+                        className="rounded bg-emerald-600 px-3 py-1 font-semibold text-white hover:bg-emerald-500 cursor-pointer"
+                      >
+                        Salvar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingRequestId(null)}
+                        className="rounded border border-slate-700 px-2.5 py-1 text-slate-300 cursor-pointer"
+                      >
+                        Cancelar
+                      </button>
+                    </div>
+                  </div>
+                ) : (
                   <div className="pt-2 flex flex-wrap items-center gap-2">
-                    {approvingId === req.id ? (
+                    {req.status === "pending" &&
+                      (approvingId === req.id ? (
+                        <>
+                          <input
+                            type="password"
+                            minLength={8}
+                            value={approvePassword}
+                            onChange={(e) => setApprovePassword(e.target.value)}
+                            placeholder="Senha inicial (mín. 8 caracteres)"
+                            className="rounded border border-slate-700 bg-slate-900 px-2.5 py-1 text-white"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => void handleApprove(req.id)}
+                            className="rounded bg-emerald-600 px-3 py-1 font-semibold text-white hover:bg-emerald-500 cursor-pointer"
+                          >
+                            Confirmar Aprovação
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setApprovingId(null);
+                              setApprovePassword("");
+                            }}
+                            className="rounded border border-slate-700 px-2.5 py-1 text-slate-300 cursor-pointer"
+                          >
+                            Cancelar
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setApprovingId(req.id);
+                              setApprovePassword("");
+                            }}
+                            className="rounded bg-emerald-600 px-3 py-1 font-semibold text-white hover:bg-emerald-500 cursor-pointer"
+                          >
+                            Aprovar
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleReject(req.id)}
+                            className="rounded border border-rose-500/40 px-3 py-1 text-rose-300 hover:bg-rose-500/10 cursor-pointer"
+                          >
+                            Rejeitar
+                          </button>
+                        </>
+                      ))}
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setConfirmDeleteRequestId(null);
+                        setEditingRequestId(req.id);
+                        setEditReqName(req.name);
+                        setEditReqOrg(req.organization ?? "");
+                        setEditReqPhone(req.phone ?? "");
+                        setEditReqInterest(req.interest);
+                      }}
+                      className="rounded border border-slate-700 px-2.5 py-1 text-slate-300 hover:bg-slate-800 cursor-pointer"
+                    >
+                      Editar
+                    </button>
+
+                    {confirmDeleteRequestId === req.id ? (
                       <>
-                        <input
-                          type="password"
-                          minLength={8}
-                          value={approvePassword}
-                          onChange={(e) => setApprovePassword(e.target.value)}
-                          placeholder="Senha inicial (mín. 8 caracteres)"
-                          className="rounded border border-slate-700 bg-slate-900 px-2.5 py-1 text-white"
-                        />
                         <button
                           type="button"
-                          onClick={() => void handleApprove(req.id)}
-                          className="rounded bg-emerald-600 px-3 py-1 font-semibold text-white hover:bg-emerald-500 cursor-pointer"
+                          onClick={async () => {
+                            setError(null);
+                            setFeedback(null);
+                            try {
+                              await deleteAdminAccessRequest(token, req.id);
+                              setConfirmDeleteRequestId(null);
+                              setFeedback("Solicitação excluída.");
+                              await loadData();
+                            } catch (err: unknown) {
+                              setError(
+                                err instanceof Error
+                                  ? err.message
+                                  : "Erro ao excluir solicitação.",
+                              );
+                            }
+                          }}
+                          className="rounded bg-rose-600 px-2.5 py-1 font-semibold text-white hover:bg-rose-500 cursor-pointer"
                         >
-                          Confirmar Aprovação
+                          Confirmar
                         </button>
                         <button
                           type="button"
-                          onClick={() => {
-                            setApprovingId(null);
-                            setApprovePassword("");
-                          }}
+                          onClick={() => setConfirmDeleteRequestId(null)}
                           className="rounded border border-slate-700 px-2.5 py-1 text-slate-300 cursor-pointer"
                         >
                           Cancelar
                         </button>
                       </>
                     ) : (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setApprovingId(req.id);
-                            setApprovePassword("");
-                          }}
-                          className="rounded bg-emerald-600 px-3 py-1 font-semibold text-white hover:bg-emerald-500 cursor-pointer"
-                        >
-                          Aprovar
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void handleReject(req.id)}
-                          className="rounded border border-rose-500/40 px-3 py-1 text-rose-300 hover:bg-rose-500/10 cursor-pointer"
-                        >
-                          Rejeitar
-                        </button>
-                      </>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingRequestId(null);
+                          setConfirmDeleteRequestId(req.id);
+                        }}
+                        className="rounded border border-rose-500/40 px-2.5 py-1 text-rose-300 hover:bg-rose-500/10 cursor-pointer"
+                      >
+                        Excluir
+                      </button>
                     )}
                   </div>
                 )}

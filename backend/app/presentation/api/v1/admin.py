@@ -46,6 +46,26 @@ class ApproveAccessRequestBody(BaseModel):
     password: str = Field(min_length=8, max_length=128)
 
 
+class AdminAccessRequestUpdateBody(BaseModel):
+    name: str | None = Field(default=None, min_length=2, max_length=120)
+    organization: str | None = Field(default=None, max_length=180)
+    phone: str | None = Field(default=None, max_length=40)
+    interest: str | None = Field(default=None, min_length=5, max_length=1000)
+
+    @field_validator("name", "interest", mode="before")
+    @classmethod
+    def _strip_optional_required(cls, v: object) -> object:
+        return v.strip() if isinstance(v, str) else v
+
+    @field_validator("organization", "phone", mode="before")
+    @classmethod
+    def _normalize_optional(cls, v: object) -> object:
+        if isinstance(v, str):
+            stripped = v.strip()
+            return stripped if stripped else None
+        return v
+
+
 class AdminUserItem(BaseModel):
     id: UUID
     name: str
@@ -164,6 +184,54 @@ def reject_access_request(
         status=req.status,
         created_at=req.created_at,
     )
+
+
+@router.patch("/access-requests/{request_id}", response_model=AdminAccessRequestItem)
+def update_access_request(
+    request_id: UUID,
+    payload: AdminAccessRequestUpdateBody,
+    _admin_id: Annotated[UUID, Depends(require_admin)],
+    db: Annotated[Session, Depends(get_db_session)],
+) -> AdminAccessRequestItem:
+    req = db.get(AccessRequestModel, request_id)
+    if req is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Solicitação não encontrada."
+        )
+    if payload.name is not None:
+        req.name = payload.name
+    if "organization" in payload.model_fields_set:
+        req.organization = payload.organization
+    if "phone" in payload.model_fields_set:
+        req.phone = payload.phone
+    if payload.interest is not None:
+        req.interest = payload.interest
+    db.commit()
+    return AdminAccessRequestItem(
+        id=req.id,
+        name=req.name,
+        email=req.email,
+        organization=req.organization,
+        phone=req.phone,
+        interest=req.interest,
+        status=req.status,
+        created_at=req.created_at,
+    )
+
+
+@router.delete("/access-requests/{request_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_access_request(
+    request_id: UUID,
+    _admin_id: Annotated[UUID, Depends(require_admin)],
+    db: Annotated[Session, Depends(get_db_session)],
+) -> None:
+    req = db.get(AccessRequestModel, request_id)
+    if req is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Solicitação não encontrada."
+        )
+    db.delete(req)
+    db.commit()
 
 
 @router.get("/users", response_model=list[AdminUserItem])
