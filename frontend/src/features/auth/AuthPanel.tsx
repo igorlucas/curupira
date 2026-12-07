@@ -13,6 +13,7 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
   const [organization, setOrganization] = useState("");
   const [phone, setPhone] = useState("");
   const [interest, setInterest] = useState("");
+  const [lgpdConsent, setLgpdConsent] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [requestSent, setRequestSent] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -23,14 +24,21 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
     setSubmitting(true);
     try {
       if (mode === "request") {
+        if (!lgpdConsent) {
+          setError("É necessário concordar com a Política de Privacidade para solicitar acesso.");
+          setSubmitting(false);
+          return;
+        }
         await submitAccessRequest({
           name,
           email,
           organization: organization.trim() || undefined,
           phone: phone.trim() || undefined,
           interest,
+          lgpd_consent: lgpdConsent,
         });
         setRequestSent(true);
+        setLgpdConsent(false);
         setName("");
         setOrganization("");
         setPhone("");
@@ -165,6 +173,18 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
                   className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-emerald-500 focus:outline-none"
                 />
               </div>
+              <label className="flex items-start gap-2 text-xs text-slate-300 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={lgpdConsent}
+                  onChange={(e) => setLgpdConsent(e.target.checked)}
+                  className="mt-0.5 rounded border-slate-600 bg-slate-950 text-emerald-500 focus:ring-emerald-500"
+                />
+                <span>
+                  Concordo com a Política de Privacidade e tratamento dos meus dados conforme a{" "}
+                  <strong>LGPD</strong>.
+                </span>
+              </label>
             </>
           )}
 

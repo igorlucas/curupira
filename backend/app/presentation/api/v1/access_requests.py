@@ -20,6 +20,7 @@ class AccessRequestCreate(BaseModel):
     organization: str | None = Field(default=None, max_length=180)
     phone: str | None = Field(default=None, max_length=40)
     interest: str = Field(min_length=5, max_length=1000)
+    lgpd_consent: bool = False
 
     @field_validator("name", "interest", mode="before")
     @classmethod
@@ -56,6 +57,11 @@ def create_access_request(
     payload: AccessRequestCreate,
     db: Annotated[Session, Depends(get_db_session)],
 ) -> AccessRequestResponse:
+    if not payload.lgpd_consent:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="É obrigatório aceitar a Política de Privacidade (LGPD).",
+        )
     normalized_email = payload.email.lower()
     existing_user = (
         db.execute(select(UserModel).where(UserModel.email == normalized_email))
@@ -93,6 +99,7 @@ def create_access_request(
         phone=payload.phone.strip() if payload.phone else None,
         interest=payload.interest.strip(),
         status="pending",
+        lgpd_consent_at=now,
         created_at=now,
     )
     db.add(model)
