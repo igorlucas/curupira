@@ -12,6 +12,23 @@ depends_on = None
 
 def upgrade() -> None:
     op.add_column("access_requests", sa.Column("phone", sa.String(length=40), nullable=True))
+    op.execute(
+        """
+        DELETE FROM access_requests
+        WHERE id IN (
+            SELECT id FROM (
+                SELECT id,
+                       ROW_NUMBER() OVER (
+                           PARTITION BY email
+                           ORDER BY created_at DESC, id DESC
+                       ) AS rn
+                FROM access_requests
+                WHERE status = 'pending'
+            ) ranked
+            WHERE rn > 1
+        )
+        """
+    )
     op.create_index(
         "uq_access_requests_pending_email",
         "access_requests",
