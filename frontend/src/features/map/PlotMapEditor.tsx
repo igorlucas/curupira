@@ -10,11 +10,12 @@ import {
   ApiError,
   createDrawnPlot,
   deletePlot,
+  fetchPropertyMapLayers,
   importPlotsFile,
   updatePlot,
   updateProperty,
 } from "../../services/apiClient";
-import type { Plot, Property } from "../../types/api";
+import type { MapLayerPlotItem, Plot, Property } from "../../types/api";
 import {
   type AreaUnit,
   calculatePolygonAreaHa,
@@ -55,6 +56,10 @@ export function PlotMapEditor({
   const [editingPlotId, setEditingPlotId] = useState<string | null>(null);
   const [editingPlotName, setEditingPlotName] = useState("");
   const [confirmDeletePlotId, setConfirmDeletePlotId] = useState<string | null>(null);
+  const [mapLayer, setMapLayer] = useState<"satellite" | "ndvi" | "critical">("satellite");
+  const [layerMetricsByPlot, setLayerMetricsByPlot] = useState<Record<string, MapLayerPlotItem>>(
+    {},
+  );
   const [selectedPlotId, setSelectedPlotId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [pendingSyncAreaHa, setPendingSyncAreaHa] = useState<number | null>(null);
@@ -146,12 +151,45 @@ export function PlotMapEditor({
       popupEl.appendChild(document.createElement("br"));
       popupEl.appendChild(document.createTextNode(`Origem: ${plot.input_source}`));
 
+      const layerInfo = layerMetricsByPlot[plot.id];
+      if (layerInfo) {
+        popupEl.appendChild(document.createElement("br"));
+        popupEl.appendChild(
+          document.createTextNode(
+            `NDVI: ${layerInfo.latest_ndvi !== null ? layerInfo.latest_ndvi.toFixed(2) : "—"} • Risco: ${layerInfo.fire_risk_level}`,
+          ),
+        );
+        popupEl.appendChild(document.createElement("br"));
+        popupEl.appendChild(
+          document.createTextNode(
+            `Última imagem: ${
+              layerInfo.last_valid_observation_at
+                ? new Date(layerInfo.last_valid_observation_at).toLocaleDateString("pt-BR")
+                : "Sem leitura"
+            }`,
+          ),
+        );
+      }
+
+      let strokeColor = "#10b981";
+      let fillColor = "#10b981";
+      let fillOpacity = 0.25;
+      if (mapLayer === "ndvi" && layerInfo) {
+        strokeColor = layerInfo.ndvi_color;
+        fillColor = layerInfo.ndvi_color;
+        fillOpacity = 0.4;
+      } else if (mapLayer === "critical" && layerInfo) {
+        strokeColor = layerInfo.is_critical ? "#ef4444" : "#475569";
+        fillColor = layerInfo.is_critical ? "#ef4444" : "#475569";
+        fillOpacity = layerInfo.is_critical ? 0.45 : 0.15;
+      }
+
       const geo = L.geoJSON(plot.geometry, {
         style: {
-          color: "#10b981",
+          color: strokeColor,
           weight: 2,
-          fillColor: "#10b981",
-          fillOpacity: 0.25,
+          fillColor,
+          fillOpacity,
         },
       }).bindPopup(popupEl);
       geo.addTo(layer);
@@ -161,7 +199,26 @@ export function PlotMapEditor({
     if (bounds.isValid()) {
       map.fitBounds(bounds, { padding: [30, 30] });
     }
-  }, [plots, property.boundary, areaUnit]);
+  }, [plots, property.boundary, areaUnit, mapLayer, layerMetricsByPlot]);
+
+  useEffect(() => {
+    let active = true;
+    fetchPropertyMapLayers(token, property.id)
+      .then((res) => {
+        if (!active) return;
+        const next: Record<string, MapLayerPlotItem> = {};
+        for (const item of res.plots) {
+          next[item.plot_id] = item;
+        }
+        setLayerMetricsByPlot(next);
+      })
+      .catch(() => {
+        if (active) setLayerMetricsByPlot({});
+      });
+    return () => {
+      active = false;
+    };
+  }, [token, property.id, plots]);
 
   // Renderiza rascunho de polígono desenhado
   useEffect(() => {
@@ -396,6 +453,29 @@ export function PlotMapEditor({
               className="hidden"
             />
           </label>
+
+          <div className="inline-flex rounded-lg border border-slate-700 bg-slate-950 p-0.5 text-xs">
+            {(
+              [
+                ["satellite", "Satélite"],
+                ["ndvi", "NDVI"],
+                ["critical", "Áreas Críticas"],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setMapLayer(key)}
+                className={`rounded-md px-2.5 py-1.5 font-medium transition-colors cursor-pointer ${
+                  mapLayer === key
+                    ? "bg-emerald-600 text-white"
+                    : "text-slate-300 hover:text-white"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
