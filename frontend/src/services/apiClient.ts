@@ -258,3 +258,19 @@ export function createAdminUser(
     token,
   );
 }
+
+export function updateAdminUser(
+  token: string,
+  userId: string,
+  payload: { name?: string; email?: string; password?: string; role?: "admin" | "user" },
+): Promise<AdminUser> {
+  return requestJson(
+    `/api/v1/admin/users/${userId}`,
+    { method: "PATCH", body: JSON.stringify(payload) },
+    token,
+  );
+}
+
+export function deleteAdminUser(token: string, userId: string): Promise<void> {
+  return requestJson(`/api/v1/admin/users/${userId}`, { method: "DELETE" }, token);
+}

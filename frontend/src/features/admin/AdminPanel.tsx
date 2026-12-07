@@ -4,10 +4,12 @@ import {
   approveAccessRequest,
   createAdminUser,
   deleteAdminAccessRequest,
+  deleteAdminUser,
   listAdminAccessRequests,
   listAdminUsers,
   rejectAccessRequest,
   updateAdminAccessRequest,
+  updateAdminUser,
 } from "../../services/apiClient";
 import type { AdminAccessRequest, AdminUser } from "../../types/api";
 
@@ -39,6 +41,12 @@ export function AdminPanel({ token, onUnauthorized }: AdminPanelProps) {
   const [newRole, setNewRole] = useState<"user" | "admin">("user");
   const [creatingUser, setCreatingUser] = useState(false);
   const [showCreateUser, setShowCreateUser] = useState(false);
+  const [editingUserId, setEditingUserId] = useState<string | null>(null);
+  const [editUserName, setEditUserName] = useState("");
+  const [editUserEmail, setEditUserEmail] = useState("");
+  const [editUserRole, setEditUserRole] = useState<"user" | "admin">("user");
+  const [editUserPassword, setEditUserPassword] = useState("");
+  const [confirmDeleteUserId, setConfirmDeleteUserId] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -479,20 +487,150 @@ export function AdminPanel({ token, onUnauthorized }: AdminPanelProps) {
 
           <ul className="divide-y divide-slate-800 rounded-xl border border-slate-800 bg-slate-950/60">
             {users.map((u) => (
-              <li key={u.id} className="flex items-center justify-between px-4 py-2.5 text-xs">
-                <div>
-                  <span className="font-semibold text-white">{u.name}</span>
-                  <span className="ml-2 text-slate-400">{u.email}</span>
-                </div>
-                <span
-                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
-                    u.role === "admin"
-                      ? "bg-sky-500/15 text-sky-300"
-                      : "bg-slate-800 text-slate-300"
-                  }`}
-                >
-                  {u.role}
-                </span>
+              <li key={u.id} className="px-4 py-3 text-xs space-y-2">
+                {editingUserId === u.id ? (
+                  <div className="grid gap-2 sm:grid-cols-5 items-end">
+                    <input
+                      type="text"
+                      value={editUserName}
+                      onChange={(e) => setEditUserName(e.target.value)}
+                      placeholder="Nome"
+                      className="rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-white"
+                    />
+                    <input
+                      type="email"
+                      value={editUserEmail}
+                      onChange={(e) => setEditUserEmail(e.target.value)}
+                      placeholder="E-mail"
+                      className="rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-white"
+                    />
+                    <input
+                      type="password"
+                      autoComplete="new-password"
+                      value={editUserPassword}
+                      onChange={(e) => setEditUserPassword(e.target.value)}
+                      placeholder="Nova senha (opcional)"
+                      className="rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-white"
+                    />
+                    <select
+                      value={editUserRole}
+                      onChange={(e) => setEditUserRole(e.target.value as "user" | "admin")}
+                      className="rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-white"
+                    >
+                      <option value="user">Usuário</option>
+                      <option value="admin">Admin</option>
+                    </select>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          setError(null);
+                          setFeedback(null);
+                          try {
+                            await updateAdminUser(token, u.id, {
+                              name: editUserName,
+                              email: editUserEmail,
+                              role: editUserRole,
+                              ...(editUserPassword.trim() ? { password: editUserPassword } : {}),
+                            });
+                            setEditingUserId(null);
+                            setEditUserPassword("");
+                            setFeedback("Usuário atualizado com sucesso.");
+                            await loadData();
+                          } catch (err: unknown) {
+                            setError(
+                              err instanceof Error ? err.message : "Erro ao atualizar usuário.",
+                            );
+                          }
+                        }}
+                        className="rounded bg-emerald-600 px-2.5 py-1.5 font-semibold text-white hover:bg-emerald-500 cursor-pointer"
+                      >
+                        Salvar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingUserId(null)}
+                        className="rounded border border-slate-700 px-2.5 py-1.5 text-slate-300 cursor-pointer"
+                      >
+                        Cancelar
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="font-semibold text-white">{u.name}</span>
+                      <span className="text-slate-400">{u.email}</span>
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
+                          u.role === "admin"
+                            ? "bg-sky-500/15 text-sky-300"
+                            : "bg-slate-800 text-slate-300"
+                        }`}
+                      >
+                        {u.role}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setConfirmDeleteUserId(null);
+                          setEditingUserId(u.id);
+                          setEditUserName(u.name);
+                          setEditUserEmail(u.email);
+                          setEditUserRole(u.role === "admin" ? "admin" : "user");
+                          setEditUserPassword("");
+                        }}
+                        className="rounded border border-slate-700 px-2.5 py-1 text-slate-300 hover:bg-slate-800 cursor-pointer"
+                      >
+                        Editar
+                      </button>
+                      {confirmDeleteUserId === u.id ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              setError(null);
+                              setFeedback(null);
+                              try {
+                                await deleteAdminUser(token, u.id);
+                                setConfirmDeleteUserId(null);
+                                setFeedback("Usuário excluído.");
+                                await loadData();
+                              } catch (err: unknown) {
+                                setError(
+                                  err instanceof Error ? err.message : "Erro ao excluir usuário.",
+                                );
+                              }
+                            }}
+                            className="rounded bg-rose-600 px-2.5 py-1 font-semibold text-white hover:bg-rose-500 cursor-pointer"
+                          >
+                            Confirmar
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteUserId(null)}
+                            className="rounded border border-slate-700 px-2.5 py-1 text-slate-300 cursor-pointer"
+                          >
+                            Cancelar
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingUserId(null);
+                            setConfirmDeleteUserId(u.id);
+                          }}
+                          className="rounded border border-rose-500/40 px-2.5 py-1 text-rose-300 hover:bg-rose-500/10 cursor-pointer"
+                        >
+                          Excluir
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
               </li>
             ))}
           </ul>

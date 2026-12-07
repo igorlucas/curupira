@@ -86,6 +86,18 @@ class AdminUserCreateBody(BaseModel):
         return v.strip() if isinstance(v, str) else v
 
 
+class AdminUserUpdateBody(BaseModel):
+    name: str | None = Field(default=None, min_length=2, max_length=150)
+    email: EmailStr | None = None
+    password: str | None = Field(default=None, min_length=8, max_length=128)
+    role: Literal["admin", "user"] | None = None
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def _strip_name(cls, v: object) -> object:
+        return v.strip() if isinstance(v, str) else v
+
+
 @router.get("/access-requests", response_model=list[AdminAccessRequestItem])
 def list_access_requests(
     _admin_id: Annotated[UUID, Depends(require_admin)],
@@ -159,6 +171,8 @@ def approve_access_request(
         role=new_user.role,
         created_at=new_user.created_at,
     )
+
+    db.commit()
 
 
 @router.post("/access-requests/{request_id}/reject", response_model=AdminAccessRequestItem)
@@ -288,3 +302,62 @@ def create_user_by_admin(
         role=new_user.role,
         created_at=new_user.created_at,
     )
+
+
+@router.patch("/users/{user_id}", response_model=AdminUserItem)
+def update_user_by_admin(
+    user_id: UUID,
+    payload: AdminUserUpdateBody,
+    _admin_id: Annotated[UUID, Depends(require_admin)],
+    db: Annotated[Session, Depends(get_db_session)],
+    password_hasher: Annotated[PasswordHasherPort, Depends(get_password_hasher)],
+) -> AdminUserItem:
+    user = db.get(UserModel, user_id)
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Usuário não encontrado.")
+    if payload.email is not None:
+        normalized_email = payload.email.lower()
+        if normalized_email != user.email:
+            existing = (
+                db.execute(select(UserModel).where(UserModel.email == normalized_email))
+                .scalars()
+                .first()
+            )
+            if existing is not None:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="Já existe um usuário cadastrado com este e-mail.",
+                )
+            user.email = normalized_email
+    if payload.name is not None:
+        user.name = payload.name
+    if payload.role is not None:
+        user.role = payload.role
+    if payload.password is not None:
+        user.password_hash = password_hasher.hash(payload.password)
+    db.commit()
+    return AdminUserItem(
+        id=user.id,
+        name=user.name,
+        email=user.email,
+        role=user.role,
+        created_at=user.created_at,
+    )
+
+
+@router.delete("/users/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_user_by_admin(
+    user_id: UUID,
+    admin_id: Annotated[UUID, Depends(require_admin)],
+    db: Annotated[Session, Depends(get_db_session)],
+) -> None:
+    if user_id == admin_id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Não é possível excluir a própria conta de administrador.",
+        )
+    user = db.get(UserModel, user_id)
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Usuário não encontrado.")
+    db.delete(user)
+    db.commit()
