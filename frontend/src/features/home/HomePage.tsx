@@ -90,7 +90,7 @@ export function HomePage({ health, onEnter }: HomePageProps) {
         <div className="mx-auto max-w-5xl w-full space-y-12">
           <section className="text-center space-y-5 max-w-3xl mx-auto">
             <p className="text-sm font-medium text-emerald-400">
-              Curupira - Monitoramento Florestal Inteligente
+              Curupira - Silvicultura Inteligente
             </p>
             <h1 className="text-3xl sm:text-5xl font-bold tracking-tight text-white">
               Gestão geoespacial de propriedades e talhões florestais
