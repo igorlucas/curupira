@@ -479,6 +479,38 @@ export function PlotMapEditor({
         </div>
       </div>
 
+      {mapLayer !== "satellite" && (
+        <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-300 px-1">
+          {mapLayer === "ndvi" ? (
+            <>
+              <span className="font-medium text-slate-400">Legenda NDVI:</span>
+              <span className="inline-flex items-center gap-1">
+                <span className="h-2.5 w-2.5 rounded-sm bg-[#10b981]" /> Saudável (&ge; 0,60)
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="h-2.5 w-2.5 rounded-sm bg-[#f59e0b]" /> Moderado (0,40–0,59)
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="h-2.5 w-2.5 rounded-sm bg-[#ef4444]" /> Baixo (&lt; 0,40)
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="h-2.5 w-2.5 rounded-sm bg-[#64748b]" /> Sem leitura
+              </span>
+            </>
+          ) : (
+            <>
+              <span className="font-medium text-slate-400">Legenda Áreas Críticas:</span>
+              <span className="inline-flex items-center gap-1">
+                <span className="h-2.5 w-2.5 rounded-sm bg-[#ef4444]" /> Crítico
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="h-2.5 w-2.5 rounded-sm bg-[#475569]" /> Normal / Sem leitura
+              </span>
+            </>
+          )}
+        </div>
+      )}
+
       {isDrawing && (
         <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 flex flex-wrap items-center gap-3 text-xs">
           <span className="text-amber-200">
