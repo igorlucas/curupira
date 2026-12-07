@@ -55,12 +55,14 @@ class CopernicusSTACAdapter(SatelliteCatalogPort):
     ) -> list[SatelliteScene]:
         from pystac_client import Client
 
+        datetime_range = f"{start_date.isoformat()}T00:00:00Z/{end_date.isoformat()}T23:59:59Z"
+
         def _query() -> list[SatelliteScene]:
             client = Client.open(self._stac_url)
             search = client.search(
                 collections=[self._collection],
                 intersects=geometry_geojson,
-                datetime=f"{start_date.isoformat()}/{end_date.isoformat()}",
+                datetime=datetime_range,
                 query={"eo:cloud_cover": {"lte": max_cloud_cover}},
             )
             scenes: list[SatelliteScene] = []
@@ -91,9 +93,11 @@ class CopernicusSTACAdapter(SatelliteCatalogPort):
         scene: SatelliteScene,
         geometry_geojson: dict[str, Any],
     ) -> BandClip:
+        import numpy as np
         import rasterio
         from rasterio.enums import Resampling
         from rasterio.mask import mask
+        from rasterio.warp import reproject, transform_geom
 
         missing = [band for band in REQUIRED_BANDS if band not in scene.assets]
         if missing:
@@ -101,34 +105,63 @@ class CopernicusSTACAdapter(SatelliteCatalogPort):
                 f"Cena {scene.scene_id} sem bandas obrigatórias: {', '.join(missing)}"
             )
 
-        def _read_band(
-            href: str,
-            target_shape: tuple[int, int] | None = None,
+        def _clip_band(href: str) -> tuple[Any, Any, Any]:
+            with rasterio.open(href) as src:
+                geom_in_src_crs = (
+                    transform_geom("EPSG:4326", src.crs, geometry_geojson)
+                    if src.crs is not None
+                    else geometry_geojson
+                )
+                out_image, out_transform = mask(
+                    src, [geom_in_src_crs], crop=True, filled=True
+                )
+                return out_image[0], out_transform, src.crs
+
+        def _align_to_reference(
+            band_data: Any,
+            src_transform: Any,
+            src_crs: Any,
+            ref_shape: tuple[int, int],
+            ref_transform: Any,
+            ref_crs: Any,
             is_scl: bool = False,
         ) -> list[list[float]] | list[list[int]]:
-            with rasterio.open(href) as src:
-                out_image, _ = mask(src, [geometry_geojson], crop=True, filled=True)
-                band_data = out_image[0]
-                if target_shape is not None and band_data.shape != target_shape:
-                    resampling = Resampling.nearest if is_scl else Resampling.bilinear
-                    with rasterio.open(href) as src_resample:
-                        out_resampled, _ = mask(
-                            src_resample, [geometry_geojson], crop=True, filled=True
-                        )
-                        band_data = out_resampled[0]
-                        # Fallback simple resize via rasterio.warp.reproject if needed;
-                        # for 20m -> 10m COG, nearest/bilinear repeat aligns dimensions.
-                        _ = resampling
-                if is_scl:
-                    return [[int(v) for v in row] for row in band_data]
-                return [[float(v) for v in row] for row in band_data]
+            if band_data.shape != ref_shape:
+                dst = np.empty(ref_shape, dtype=band_data.dtype)
+                reproject(
+                    source=band_data,
+                    destination=dst,
+                    src_transform=src_transform,
+                    src_crs=src_crs,
+                    dst_transform=ref_transform,
+                    dst_crs=ref_crs,
+                    resampling=Resampling.nearest if is_scl else Resampling.bilinear,
+                )
+                band_data = dst
+            if is_scl:
+                return [[int(v) for v in row] for row in band_data]
+            return [[float(v) for v in row] for row in band_data]
 
         def _read_all() -> BandClip:
-            b04 = _read_band(scene.assets["B04"])
-            target_shape = (len(b04), len(b04[0]) if b04 else 0)
-            b08 = _read_band(scene.assets["B08"], target_shape=target_shape)
-            b11 = _read_band(scene.assets["B11"], target_shape=target_shape)
-            scl = _read_band(scene.assets["SCL"], target_shape=target_shape, is_scl=True)
+            b04_raw, ref_transform, ref_crs = _clip_band(scene.assets["B04"])
+            ref_shape = (int(b04_raw.shape[0]), int(b04_raw.shape[1]))
+            b04 = [[float(v) for v in row] for row in b04_raw]
+
+            b08_raw, b08_tx, b08_crs = _clip_band(scene.assets["B08"])
+            b08 = _align_to_reference(
+                b08_raw, b08_tx, b08_crs, ref_shape, ref_transform, ref_crs
+            )
+
+            b11_raw, b11_tx, b11_crs = _clip_band(scene.assets["B11"])
+            b11 = _align_to_reference(
+                b11_raw, b11_tx, b11_crs, ref_shape, ref_transform, ref_crs
+            )
+
+            scl_raw, scl_tx, scl_crs = _clip_band(scene.assets["SCL"])
+            scl = _align_to_reference(
+                scl_raw, scl_tx, scl_crs, ref_shape, ref_transform, ref_crs, is_scl=True
+            )
+
             return BandClip(b04=b04, b08=b08, b11=b11, scl=scl)  # type: ignore[arg-type]
 
         return self._with_retry(_read_all)
