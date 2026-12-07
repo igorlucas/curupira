@@ -156,7 +156,8 @@ As issues abaixo representam o plano completo de execução para importação/ca
 
 - **Marco 1 — Concluído:** Infraestrutura Docker (`postgres` + PostGIS, `backend`, `frontend`), autenticação/perfil/privacidade, CRUD completo de propriedades (com perímetro GeoJSON e cálculo automático de área) e CRUD + importação (`GeoJSON`, `KML`, `Shapefile .zip`) de talhões com restrição espacial pelo perímetro.
 - **Evoluções Pós-Marco 1 — Concluídas:** Landing page pública, fluxo de solicitações de acesso (`POST /api/v1/access-requests`), painel administrativo de solicitações e usuários (`/api/v1/admin/*`), seletor de unidade de área (`ha`, `km²`, `m²`) e padronização visual com **Heroicons**.
-- **Marcos 2 a 5 — Pendentes:** Pipeline Sentinel-2/nuvens, indicadores/alertas/dashboard, relatórios IA/PDF e hardening de produção.
+- **Marco 2 — Concluído (núcleo de processamento):** Porta `SatelliteCatalogPort` + `CopernicusSTACAdapter` (busca STAC, recorte COG com conversão de CRS e reamostragem 20 m -> 10 m), funções de domínio para máscara de nuvens `SCL` (`evaluate_scl_mask` >= 70% e `is_observation_stale` > 20 dias), cálculo de `NDVI`/`NDMI` e evolução mensal (`compute_monthly_evolution`), além do caso de uso `process_plot_observation` e modelos `satellite_observations` e `plot_metrics` com idempotência. *(Agendamento periódico e exposição nos endpoints ficam para o Marco 3.)*
+- **Marcos 3 a 5 — Pendentes:** Indicadores/alertas/dashboard, relatórios IA/PDF e hardening de produção.
 
 ### Endpoints Implementados na API v1
 - **Saúde:** `GET /api/v1/health`
