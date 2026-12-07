@@ -1,19 +1,120 @@
 # Projeto Curupira
 
-Sistema tecnológico de monitoramento inteligente para **silvicultura**, combinando sensoriamento remoto gratuito (**Sentinel-2 / Copernicus**) e **Inteligência Artificial** para transformar dados de satélite em decisões rápidas no campo.
+Sistema de monitoramento inteligente para **silvicultura**, combinando sensoriamento remoto (**Sentinel-2 / Copernicus**) e **Inteligência Artificial** para transformar dados de satélite em decisões rápidas no campo.
 
-## Visão do MVP
+> A documentação de negócios, planejamento e modelagem do projeto está em [`docs/README.md`](docs/README.md).
 
-Substituir análises manuais de mapas e relatórios por um **dashboard executivo** e **relatórios automáticos em PDF**, respondendo de forma clara onde a floresta cresce menos, onde há risco de incêndio, onde ocorreu degradação/perda de cobertura vegetal e qual talhão deve receber inspeção.
+## Stack Tecnológica
 
-## Estrutura de Documentação
+- **Backend:** Python, FastAPI, SQLAlchemy, Alembic, PostgreSQL + PostGIS
+- **Frontend:** React 19, TypeScript, Vite, Tailwind CSS, Leaflet
+- **Qualidade:** `ruff`, `pytest` (unitário, integração e BDD), `vitest`, `tsc`
+- **Infraestrutura:** Docker & Docker Compose
 
-### Fase de Negócios
-- [01 - Comunicação: Alinhamento com Stakeholders, Objetivos e Expectativas](docs/negocios/01-comunicacao-alinhamento.md)
-- [02 - Planejamento: Requisitos, Escopo, Metas, Recursos e Cronograma](docs/negocios/02-planejamento.md)
-- [03 - Modelagem: Diagramas, Casos de Uso, Histórias de Usuário e Especificações Técnicas](docs/negocios/03-modelagem.md)
+## Estrutura do Repositório
 
-### Fase de Construção (Desenvolvimento)
-- [04 - Construção: Metodologia Ágil, GitHub Flow, Padrões SOLID e Backlog de Issues](docs/engenharia/04-construcao-plano-execucao.md)
-- [05 - Viabilidade: TDD, BDD e DevOps no MVP](docs/engenharia/05-viabilidade-tdd-bdd-devops.md)
-- [Guia de Contribuição (GitHub Flow)](CONTRIBUTING.md)
+```text
+curupira/
+├── backend/          # API FastAPI, casos de uso, modelos e migrações Alembic
+├── frontend/         # Aplicação web React + Vite + Leaflet
+├── docs/             # Documentação de negócios, planejamento e engenharia
+├── docker-compose.yml
+├── .env.example
+└── CONTRIBUTING.md
+```
+
+## Configuração do Ambiente
+
+### 1. Variáveis de Ambiente
+
+Copie o arquivo de exemplo na raiz do projeto:
+
+```bash
+cp .env.example .env
+```
+
+> **Nota:** O arquivo `.env` é necessário apenas na sua máquina local e **não deve ser comitado** (ele já está listado no `.gitignore`). O `.env.example` contém apenas valores fictícios de exemplo para referência.
+
+Principais variáveis (já preenchidas com valores padrão para desenvolvimento local em `.env.example`):
+
+- `DATABASE_URL`: string de conexão PostgreSQL/PostGIS
+- `JWT_SECRET_KEY`: chave para assinatura de tokens JWT (mínimo recomendado de 32 caracteres)
+- `CORS_ORIGINS`: origens permitidas pelo backend
+- `VITE_API_BASE_URL`: URL base da API consumida pelo frontend
+
+---
+
+### 2. Executar com Docker Compose (Recomendado)
+
+Suba toda a stack (PostgreSQL/PostGIS, Backend e Frontend):
+
+```bash
+docker compose up -d --build
+```
+
+Serviços disponíveis:
+- **Frontend:** `http://localhost:3001` (configurável via `FRONTEND_PORT`)
+- **Backend (API / Docs):** `http://localhost:8000` (`http://localhost:8000/docs`)
+- **PostgreSQL + PostGIS:** `localhost:5432`
+
+Para encerrar os containers:
+
+```bash
+docker compose down
+```
+
+---
+
+### 3. Executar Localmente (Sem Docker para App)
+
+Você ainda pode subir apenas o banco via Docker:
+
+```bash
+docker compose up -d postgres
+```
+
+#### Backend
+
+```bash
+cd backend
+python -m venv .venv
+# Linux/macOS: source .venv/bin/activate
+# Windows PowerShell: .\.venv\Scripts\Activate.ps1
+
+pip install -r requirements.txt -r requirements-dev.txt
+alembic upgrade head
+uvicorn app.main:app --reload --port 8000
+```
+
+#### Frontend
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+O servidor de desenvolvimento Vite ficará disponível em `http://localhost:5173`.
+
+## Testes e Qualidade
+
+### Backend
+
+```bash
+cd backend
+ruff check .
+pytest -v
+```
+
+### Frontend
+
+```bash
+cd frontend
+npm run lint
+npm test
+npm run build
+```
+
+## Contribuição
+
+Consulte o [Guia de Contribuição (`CONTRIBUTING.md`)](CONTRIBUTING.md) para detalhes sobre o fluxo de trabalho (GitHub Flow), criação de branches e abertura de Pull Requests.
