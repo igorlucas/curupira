@@ -28,6 +28,7 @@ class PostgresUserRepository:
             name=user.name,
             email=user.email,
             password_hash=user.password_hash,
+            role=user.role,
             lgpd_consent_at=user.lgpd_consent_at,
             created_at=user.created_at,
         )
@@ -64,6 +65,7 @@ class PostgresUserRepository:
             name=model.name,
             email=model.email,
             password_hash=model.password_hash,
+            role=model.role,
             lgpd_consent_at=model.lgpd_consent_at,
             created_at=model.created_at,
         )

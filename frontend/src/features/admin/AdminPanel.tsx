@@ -1,0 +1,333 @@
+import { type FormEvent, useCallback, useEffect, useState } from "react";
+import {
+  ApiError,
+  approveAccessRequest,
+  createAdminUser,
+  listAdminAccessRequests,
+  listAdminUsers,
+  rejectAccessRequest,
+} from "../../services/apiClient";
+import type { AdminAccessRequest, AdminUser } from "../../types/api";
+
+interface AdminPanelProps {
+  token: string;
+  onUnauthorized: () => void;
+}
+
+export function AdminPanel({ token, onUnauthorized }: AdminPanelProps) {
+  const [tab, setTab] = useState<"requests" | "users">("requests");
+  const [requests, setRequests] = useState<AdminAccessRequest[]>([]);
+  const [users, setUsers] = useState<AdminUser[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<string | null>(null);
+
+  const [approvingId, setApprovingId] = useState<string | null>(null);
+  const [approvePassword, setApprovePassword] = useState("");
+
+  const [newName, setNewName] = useState("");
+  const [newEmail, setNewEmail] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [newRole, setNewRole] = useState<"user" | "admin">("user");
+  const [creatingUser, setCreatingUser] = useState(false);
+
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [reqs, usrs] = await Promise.all([
+        listAdminAccessRequests(token),
+        listAdminUsers(token),
+      ]);
+      setRequests(reqs);
+      setUsers(usrs);
+    } catch (err: unknown) {
+      if (err instanceof ApiError && err.status === 401) {
+        onUnauthorized();
+        return;
+      }
+      setError(err instanceof Error ? err.message : "Erro ao carregar dados administrativos.");
+    } finally {
+      setLoading(false);
+    }
+  }, [token, onUnauthorized]);
+
+  useEffect(() => {
+    void loadData();
+  }, [loadData]);
+
+  async function handleApprove(requestId: string) {
+    if (approvePassword.length < 8) {
+      setError("A senha inicial deve ter no mínimo 8 caracteres.");
+      return;
+    }
+    setError(null);
+    setFeedback(null);
+    try {
+      await approveAccessRequest(token, requestId, approvePassword);
+      setApprovingId(null);
+      setApprovePassword("");
+      setFeedback("Solicitação aprovada e usuário criado com sucesso.");
+      await loadData();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Erro ao aprovar solicitação.");
+    }
+  }
+
+  async function handleReject(requestId: string) {
+    setError(null);
+    setFeedback(null);
+    try {
+      await rejectAccessRequest(token, requestId);
+      setFeedback("Solicitação marcada como rejeitada.");
+      await loadData();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Erro ao rejeitar solicitação.");
+    }
+  }
+
+  async function handleCreateUser(e: FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setFeedback(null);
+    setCreatingUser(true);
+    try {
+      await createAdminUser(token, {
+        name: newName,
+        email: newEmail,
+        password: newPassword,
+        role: newRole,
+      });
+      setNewName("");
+      setNewEmail("");
+      setNewPassword("");
+      setNewRole("user");
+      setFeedback("Usuário cadastrado com sucesso.");
+      await loadData();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Erro ao cadastrar usuário.");
+    } finally {
+      setCreatingUser(false);
+    }
+  }
+
+  return (
+    <section className="mx-auto w-full max-w-5xl rounded-2xl border border-slate-800 bg-slate-900/70 p-6 space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
+        <div>
+          <h2 className="text-lg font-bold text-white">Administração</h2>
+          <p className="text-xs text-slate-400">
+            Gerencie solicitações de acesso e usuários da plataforma.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setTab("requests")}
+            className={`rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer ${
+              tab === "requests"
+                ? "bg-emerald-600 text-white"
+                : "border border-slate-700 text-slate-300 hover:bg-slate-800"
+            }`}
+          >
+            Solicitações ({requests.filter((r) => r.status === "pending").length} pendentes)
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab("users")}
+            className={`rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer ${
+              tab === "users"
+                ? "bg-emerald-600 text-white"
+                : "border border-slate-700 text-slate-300 hover:bg-slate-800"
+            }`}
+          >
+            Usuários ({users.length})
+          </button>
+        </div>
+      </div>
+
+      {error && (
+        <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
+          {error}
+        </div>
+      )}
+      {feedback && (
+        <div className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-300">
+          {feedback}
+        </div>
+      )}
+
+      {loading ? (
+        <p className="text-xs text-slate-400">Carregando...</p>
+      ) : tab === "requests" ? (
+        requests.length === 0 ? (
+          <p className="text-xs text-slate-400">Nenhuma solicitação de acesso registrada.</p>
+        ) : (
+          <div className="space-y-3">
+            {requests.map((req) => (
+              <div
+                key={req.id}
+                className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-2 text-xs"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <span className="font-semibold text-white">{req.name}</span>
+                    <span className="ml-2 text-slate-400">{req.email}</span>
+                  </div>
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
+                      req.status === "pending"
+                        ? "bg-amber-500/15 text-amber-300"
+                        : req.status === "approved"
+                          ? "bg-emerald-500/15 text-emerald-300"
+                          : "bg-rose-500/15 text-rose-300"
+                    }`}
+                  >
+                    {req.status}
+                  </span>
+                </div>
+                <div className="text-slate-400 flex flex-wrap gap-4">
+                  {req.organization && <span>Empresa: {req.organization}</span>}
+                  {req.phone && <span>Telefone: {req.phone}</span>}
+                </div>
+                <p className="text-slate-300">{req.interest}</p>
+
+                {req.status === "pending" && (
+                  <div className="pt-2 flex flex-wrap items-center gap-2">
+                    {approvingId === req.id ? (
+                      <>
+                        <input
+                          type="password"
+                          minLength={8}
+                          value={approvePassword}
+                          onChange={(e) => setApprovePassword(e.target.value)}
+                          placeholder="Senha inicial (mín. 8 caracteres)"
+                          className="rounded border border-slate-700 bg-slate-900 px-2.5 py-1 text-white"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => void handleApprove(req.id)}
+                          className="rounded bg-emerald-600 px-3 py-1 font-semibold text-white hover:bg-emerald-500 cursor-pointer"
+                        >
+                          Confirmar Aprovação
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setApprovingId(null);
+                            setApprovePassword("");
+                          }}
+                          className="rounded border border-slate-700 px-2.5 py-1 text-slate-300 cursor-pointer"
+                        >
+                          Cancelar
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setApprovingId(req.id);
+                            setApprovePassword("");
+                          }}
+                          className="rounded bg-emerald-600 px-3 py-1 font-semibold text-white hover:bg-emerald-500 cursor-pointer"
+                        >
+                          Aprovar
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleReject(req.id)}
+                          className="rounded border border-rose-500/40 px-3 py-1 text-rose-300 hover:bg-rose-500/10 cursor-pointer"
+                        >
+                          Rejeitar
+                        </button>
+                      </>
+                    )}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )
+      ) : (
+        <div className="space-y-6">
+          <form
+            onSubmit={handleCreateUser}
+            className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 grid gap-3 sm:grid-cols-5 items-end text-xs"
+          >
+            <div>
+              <label className="block text-slate-400 mb-1">Nome</label>
+              <input
+                type="text"
+                required
+                minLength={2}
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+                className="w-full rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-white"
+              />
+            </div>
+            <div>
+              <label className="block text-slate-400 mb-1">E-mail</label>
+              <input
+                type="email"
+                required
+                value={newEmail}
+                onChange={(e) => setNewEmail(e.target.value)}
+                className="w-full rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-white"
+              />
+            </div>
+            <div>
+              <label className="block text-slate-400 mb-1">Senha</label>
+              <input
+                type="password"
+                required
+                minLength={8}
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                className="w-full rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-white"
+              />
+            </div>
+            <div>
+              <label className="block text-slate-400 mb-1">Papel</label>
+              <select
+                value={newRole}
+                onChange={(e) => setNewRole(e.target.value as "user" | "admin")}
+                className="w-full rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-white"
+              >
+                <option value="user">Usuário</option>
+                <option value="admin">Admin</option>
+              </select>
+            </div>
+            <button
+              type="submit"
+              disabled={creatingUser}
+              className="rounded bg-emerald-600 px-3 py-1.5 font-semibold text-white hover:bg-emerald-500 disabled:opacity-50 cursor-pointer"
+            >
+              {creatingUser ? "Salvando..." : "+ Criar Usuário"}
+            </button>
+          </form>
+
+          <ul className="divide-y divide-slate-800 rounded-xl border border-slate-800 bg-slate-950/60">
+            {users.map((u) => (
+              <li key={u.id} className="flex items-center justify-between px-4 py-2.5 text-xs">
+                <div>
+                  <span className="font-semibold text-white">{u.name}</span>
+                  <span className="ml-2 text-slate-400">{u.email}</span>
+                </div>
+                <span
+                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
+                    u.role === "admin"
+                      ? "bg-sky-500/15 text-sky-300"
+                      : "bg-slate-800 text-slate-300"
+                  }`}
+                >
+                  {u.role}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
+  );
+}
