@@ -30,6 +30,7 @@ export function AdminPanel({ token, onUnauthorized }: AdminPanelProps) {
   const [newPassword, setNewPassword] = useState("");
   const [newRole, setNewRole] = useState<"user" | "admin">("user");
   const [creatingUser, setCreatingUser] = useState(false);
+  const [showCreateUser, setShowCreateUser] = useState(false);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -102,6 +103,7 @@ export function AdminPanel({ token, onUnauthorized }: AdminPanelProps) {
       setNewEmail("");
       setNewPassword("");
       setNewRole("user");
+      setShowCreateUser(false);
       setFeedback("Usuário cadastrado com sucesso.");
       await loadData();
     } catch (err: unknown) {
@@ -250,62 +252,81 @@ export function AdminPanel({ token, onUnauthorized }: AdminPanelProps) {
           </div>
         )
       ) : (
-        <div className="space-y-6">
-          <form
-            onSubmit={handleCreateUser}
-            className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 grid gap-3 sm:grid-cols-5 items-end text-xs"
-          >
-            <div>
-              <label className="block text-slate-400 mb-1">Nome</label>
-              <input
-                type="text"
-                required
-                minLength={2}
-                value={newName}
-                onChange={(e) => setNewName(e.target.value)}
-                className="w-full rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-white"
-              />
-            </div>
-            <div>
-              <label className="block text-slate-400 mb-1">E-mail</label>
-              <input
-                type="email"
-                required
-                value={newEmail}
-                onChange={(e) => setNewEmail(e.target.value)}
-                className="w-full rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-white"
-              />
-            </div>
-            <div>
-              <label className="block text-slate-400 mb-1">Senha</label>
-              <input
-                type="password"
-                required
-                minLength={8}
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                className="w-full rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-white"
-              />
-            </div>
-            <div>
-              <label className="block text-slate-400 mb-1">Papel</label>
-              <select
-                value={newRole}
-                onChange={(e) => setNewRole(e.target.value as "user" | "admin")}
-                className="w-full rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-white"
-              >
-                <option value="user">Usuário</option>
-                <option value="admin">Admin</option>
-              </select>
-            </div>
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+              Usuários cadastrados
+            </h3>
             <button
-              type="submit"
-              disabled={creatingUser}
-              className="rounded bg-emerald-600 px-3 py-1.5 font-semibold text-white hover:bg-emerald-500 disabled:opacity-50 cursor-pointer"
+              type="button"
+              onClick={() => setShowCreateUser((v) => !v)}
+              className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 cursor-pointer"
             >
-              {creatingUser ? "Salvando..." : "+ Criar Usuário"}
+              {showCreateUser ? "Fechar formulário" : "+ Novo Usuário"}
             </button>
-          </form>
+          </div>
+
+          {showCreateUser && (
+            <form
+              onSubmit={handleCreateUser}
+              autoComplete="off"
+              className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 grid gap-3 sm:grid-cols-5 items-end text-xs"
+            >
+              <div>
+                <label className="block text-slate-400 mb-1">Nome</label>
+                <input
+                  type="text"
+                  required
+                  minLength={2}
+                  autoComplete="off"
+                  value={newName}
+                  onChange={(e) => setNewName(e.target.value)}
+                  className="w-full rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-slate-400 mb-1">E-mail</label>
+                <input
+                  type="email"
+                  required
+                  autoComplete="off"
+                  value={newEmail}
+                  onChange={(e) => setNewEmail(e.target.value)}
+                  className="w-full rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-slate-400 mb-1">Senha</label>
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  autoComplete="new-password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  className="w-full rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-slate-400 mb-1">Papel</label>
+                <select
+                  value={newRole}
+                  onChange={(e) => setNewRole(e.target.value as "user" | "admin")}
+                  className="w-full rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-white"
+                >
+                  <option value="user">Usuário</option>
+                  <option value="admin">Admin</option>
+                </select>
+              </div>
+              <button
+                type="submit"
+                disabled={creatingUser}
+                className="rounded bg-emerald-600 px-3 py-1.5 font-semibold text-white hover:bg-emerald-500 disabled:opacity-50 cursor-pointer"
+              >
+                {creatingUser ? "Salvando..." : "Salvar Usuário"}
+              </button>
+            </form>
+          )}
 
           <ul className="divide-y divide-slate-800 rounded-xl border border-slate-800 bg-slate-950/60">
             {users.map((u) => (
