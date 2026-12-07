@@ -126,7 +126,7 @@ def approve_access_request(
         email=req.email,
         password_hash=password_hasher.hash(payload.password),
         role="user",
-        lgpd_consent_at=None,
+        lgpd_consent_at=now,
         created_at=now,
     )
     req.status = "approved"
@@ -213,7 +213,7 @@ def create_user_by_admin(
         email=normalized_email,
         password_hash=password_hasher.hash(payload.password),
         role=payload.role,
-        lgpd_consent_at=None,
+        lgpd_consent_at=now,
         created_at=now,
     )
     db.add(new_user)
