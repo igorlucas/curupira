@@ -196,7 +196,19 @@ export function PropertiesSidebar({
                     <div className="flex items-start justify-between gap-2">
                       <button
                         type="button"
-                        onClick={() => onSelect(prop.id)}
+                        onClick={() => {
+                          if (actionsVisibleId === prop.id) {
+                            setConfirmDeleteId(null);
+                            setActionsVisibleId(null);
+                            setEditingId(prop.id);
+                            setEditName(prop.name);
+                            setEditAreaHa(String(prop.total_area_ha));
+                            return;
+                          }
+                          setActionsVisibleId(null);
+                          setConfirmDeleteId(null);
+                          onSelect(prop.id);
+                        }}
                         onDoubleClick={() => setActionsVisibleId(prop.id)}
                         title="Clique duas vezes para editar ou excluir"
                         className="flex-1 text-left cursor-pointer"
