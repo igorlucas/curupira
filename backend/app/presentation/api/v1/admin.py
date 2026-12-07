@@ -79,6 +79,7 @@ class AdminUserCreateBody(BaseModel):
     email: EmailStr
     password: str = Field(min_length=8, max_length=128)
     role: Literal["admin", "user"] = "user"
+    lgpd_consent: bool = False
 
     @field_validator("name", mode="before")
     @classmethod
@@ -129,6 +130,11 @@ def approve_access_request(
             status_code=status.HTTP_409_CONFLICT,
             detail="Solicitação já foi processada.",
         )
+    if req.lgpd_consent_at is None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Solicitação sem registro de consentimento LGPD não pode ser aprovada.",
+        )
 
     existing_user = (
         db.execute(select(UserModel).where(UserModel.email == req.email)).scalars().first()
@@ -146,7 +152,7 @@ def approve_access_request(
         email=req.email,
         password_hash=password_hasher.hash(payload.password),
         role="user",
-        lgpd_consent_at=now,
+        lgpd_consent_at=req.lgpd_consent_at,
         created_at=now,
     )
     req.status = "approved"
@@ -171,6 +177,11 @@ def reject_access_request(
     if req is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Solicitação não encontrada."
+        )
+    if req.status != "pending":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Solicitação já foi processada.",
         )
     req.status = "rejected"
     db.commit()
@@ -259,6 +270,11 @@ def create_user_by_admin(
     db: Annotated[Session, Depends(get_db_session)],
     password_hasher: Annotated[PasswordHasherPort, Depends(get_password_hasher)],
 ) -> AdminUserItem:
+    if not payload.lgpd_consent:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="É obrigatório confirmar o consentimento LGPD do titular.",
+        )
     normalized_email = payload.email.lower()
     existing = (
         db.execute(select(UserModel).where(UserModel.email == normalized_email)).scalars().first()

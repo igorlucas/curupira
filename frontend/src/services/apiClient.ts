@@ -79,6 +79,7 @@ export function submitAccessRequest(payload: {
   organization?: string;
   phone?: string;
   interest: string;
+  lgpd_consent: boolean;
 }): Promise<{ id: string; status: string }> {
   return requestJson("/api/v1/access-requests", {
     method: "POST",
@@ -250,7 +251,13 @@ export function listAdminUsers(token: string): Promise<AdminUser[]> {
 
 export function createAdminUser(
   token: string,
-  payload: { name: string; email: string; password: string; role: "admin" | "user" },
+  payload: {
+    name: string;
+    email: string;
+    password: string;
+    role: "admin" | "user";
+    lgpd_consent: boolean;
+  },
 ): Promise<AdminUser> {
   return requestJson(
     "/api/v1/admin/users",

@@ -37,6 +37,7 @@ export function AdminPanel({ token, onUnauthorized }: AdminPanelProps) {
   const [newEmail, setNewEmail] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [newRole, setNewRole] = useState<"user" | "admin">("user");
+  const [newLgpdConsent, setNewLgpdConsent] = useState(false);
   const [creatingUser, setCreatingUser] = useState(false);
   const [showCreateUser, setShowCreateUser] = useState(false);
 
@@ -97,6 +98,10 @@ export function AdminPanel({ token, onUnauthorized }: AdminPanelProps) {
 
   async function handleCreateUser(e: FormEvent) {
     e.preventDefault();
+    if (!newLgpdConsent) {
+      setError("É obrigatório confirmar o consentimento LGPD do titular.");
+      return;
+    }
     setError(null);
     setFeedback(null);
     setCreatingUser(true);
@@ -106,11 +111,13 @@ export function AdminPanel({ token, onUnauthorized }: AdminPanelProps) {
         email: newEmail,
         password: newPassword,
         role: newRole,
+        lgpd_consent: newLgpdConsent,
       });
       setNewName("");
       setNewEmail("");
       setNewPassword("");
       setNewRole("user");
+      setNewLgpdConsent(false);
       setShowCreateUser(false);
       setFeedback("Usuário cadastrado com sucesso.");
       await loadData();
@@ -473,6 +480,15 @@ export function AdminPanel({ token, onUnauthorized }: AdminPanelProps) {
               >
                 {creatingUser ? "Salvando..." : "Salvar Usuário"}
               </button>
+              <label className="sm:col-span-5 flex items-center gap-2 text-xs text-slate-300 cursor-pointer pt-1">
+                <input
+                  type="checkbox"
+                  checked={newLgpdConsent}
+                  onChange={(e) => setNewLgpdConsent(e.target.checked)}
+                  className="rounded border-slate-600 bg-slate-950 text-emerald-500 focus:ring-emerald-500"
+                />
+                <span>Titular ciente e de acordo com a Política de Privacidade (LGPD).</span>
+              </label>
               </form>
             </div>
           )}

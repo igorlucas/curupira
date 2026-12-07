@@ -47,7 +47,7 @@ class RegisterResponse(BaseModel):
     name: str
     email: EmailStr
     role: str = "user"
-    lgpd_consent_at: datetime
+    lgpd_consent_at: datetime | None = None
 
 
 class LoginRequest(BaseModel):

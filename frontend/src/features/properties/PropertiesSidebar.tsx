@@ -194,6 +194,29 @@ export function PropertiesSidebar({
                     </form>
                   ) : (
                     <div
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.target !== e.currentTarget) return;
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          if (actionsVisibleId === prop.id) {
+                            setConfirmDeleteId(null);
+                            setActionsVisibleId(null);
+                            setEditingId(prop.id);
+                            setEditName(prop.name);
+                            setEditAreaHa(String(prop.total_area_ha));
+                            return;
+                          }
+                          if (selectedPropertyId === prop.id) {
+                            setActionsVisibleId(prop.id);
+                            return;
+                          }
+                          setActionsVisibleId(null);
+                          setConfirmDeleteId(null);
+                          onSelect(prop.id);
+                        }
+                      }}
                       onClick={() => {
                         if (actionsVisibleId === prop.id) {
                           setConfirmDeleteId(null);

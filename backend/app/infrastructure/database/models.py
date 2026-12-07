@@ -99,4 +99,7 @@ class AccessRequestModel(Base):
     phone: Mapped[str | None] = mapped_column(String(40), nullable=True)
     interest: Mapped[str] = mapped_column(String(1000), nullable=False)
     status: Mapped[str] = mapped_column(String(32), nullable=False, default="pending")
+    lgpd_consent_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
