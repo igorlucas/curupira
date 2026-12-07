@@ -23,13 +23,12 @@ class PostgresUserRepository:
         return self._to_domain(row) if row else None
 
     def save(self, user: User) -> User:
-        role = "admin" if user.email == "igorlucas.ti@outlook.com" else user.role
         model = UserModel(
             id=user.id,
             name=user.name,
             email=user.email,
             password_hash=user.password_hash,
-            role=role,
+            role=user.role,
             lgpd_consent_at=user.lgpd_consent_at,
             created_at=user.created_at,
         )
