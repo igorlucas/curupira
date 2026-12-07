@@ -37,7 +37,7 @@ def evaluate_vigor_drop_alert(
     else:
         return None
 
-    rounded_drop = round(drop_pct)
+    rounded_drop = int(drop_pct)
     message = (
         f"{plot_name} apresentou queda de {rounded_drop}% no vigor vegetativo "
         f"nos últimos {days_window} dias"
