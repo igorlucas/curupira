@@ -55,6 +55,8 @@ class AdminAccessRequestUpdateBody(BaseModel):
     @field_validator("name", "interest", mode="before")
     @classmethod
     def _strip_optional_required(cls, v: object) -> object:
+        if v is None:
+            raise ValueError("Campo obrigatório não pode ser nulo.")
         return v.strip() if isinstance(v, str) else v
 
     @field_validator("organization", "phone", mode="before")
