@@ -1,0 +1,283 @@
+import {
+  ArrowPathIcon,
+  ArrowTrendingUpIcon,
+  ChartBarIcon,
+  ExclamationTriangleIcon,
+  FireIcon,
+  MapPinIcon,
+} from "@heroicons/react/24/outline";
+import { useCallback, useEffect, useState } from "react";
+import {
+  ApiError,
+  fetchPropertyDashboard,
+  updateAlertStatus,
+} from "../../services/apiClient";
+import type { AlertItem, PropertyDashboardResponse } from "../../types/api";
+import { type AreaUnit, formatArea } from "../../utils/geo";
+
+interface ExecutiveDashboardProps {
+  token: string;
+  propertyId: string | null;
+  areaUnit: AreaUnit;
+  onUnauthorized: () => void;
+}
+
+const RISK_STYLES: Record<string, string> = {
+  Baixo: "border-emerald-500/40 bg-emerald-500/10 text-emerald-300",
+  Moderado: "border-amber-500/40 bg-amber-500/10 text-amber-300",
+  Alto: "border-orange-500/40 bg-orange-500/10 text-orange-300",
+  Crítico: "border-rose-500/40 bg-rose-500/10 text-rose-300",
+};
+
+export function ExecutiveDashboard({
+  token,
+  propertyId,
+  areaUnit,
+  onUnauthorized,
+}: ExecutiveDashboardProps) {
+  const [data, setData] = useState<PropertyDashboardResponse | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [updatingAlertId, setUpdatingAlertId] = useState<string | null>(null);
+
+  const loadDashboard = useCallback(async () => {
+    if (!propertyId) {
+      setData(null);
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetchPropertyDashboard(token, propertyId);
+      setData(res);
+    } catch (err: unknown) {
+      if (err instanceof ApiError && err.status === 401) {
+        onUnauthorized();
+        return;
+      }
+      setError(err instanceof Error ? err.message : "Erro ao carregar dashboard.");
+    } finally {
+      setLoading(false);
+    }
+  }, [propertyId, token, onUnauthorized]);
+
+  useEffect(() => {
+    void loadDashboard();
+  }, [loadDashboard]);
+
+  async function handleStatusChange(
+    alertId: string,
+    nextStatus: AlertItem["status"],
+  ) {
+    setUpdatingAlertId(alertId);
+    try {
+      await updateAlertStatus(token, alertId, nextStatus);
+      await loadDashboard();
+    } catch (err: unknown) {
+      if (err instanceof ApiError && err.status === 401) {
+        onUnauthorized();
+        return;
+      }
+      setError(err instanceof Error ? err.message : "Erro ao atualizar alerta.");
+    } finally {
+      setUpdatingAlertId(null);
+    }
+  }
+
+  if (!propertyId) {
+    return (
+      <section className="flex-1 rounded-2xl border border-slate-800 bg-slate-900/90 p-6 flex items-center justify-center text-sm text-slate-400">
+        Selecione uma propriedade na barra lateral para visualizar o Dashboard Executivo.
+      </section>
+    );
+  }
+
+  return (
+    <section className="flex-1 rounded-2xl border border-slate-800 bg-slate-900/90 p-6 space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
+        <div>
+          <h2 className="text-xl font-bold text-white">
+            Dashboard Executivo {data ? `— ${data.property_name}` : ""}
+          </h2>
+          <p className="text-xs text-slate-400">
+            {data?.last_valid_observation_at
+              ? `Última leitura limpa: ${new Date(data.last_valid_observation_at).toLocaleDateString("pt-BR")}`
+              : "Nenhuma leitura Sentinel-2 limpa registrada ainda."}
+            {data?.is_stale && " • Defasagem > 20 dias (nuvens ou sem coleta)"}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => void loadDashboard()}
+          disabled={loading}
+          title="Atualizar indicadores"
+          aria-label="Atualizar indicadores"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-200 hover:border-emerald-500 transition-colors cursor-pointer"
+        >
+          <ArrowPathIcon
+            className={`h-4 w-4 ${loading ? "animate-spin" : ""}`}
+            aria-hidden="true"
+          />
+          Atualizar
+        </button>
+      </div>
+
+      {error && (
+        <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
+          {error}
+        </div>
+      )}
+
+      {data && (
+        <>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+            <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-1">
+              <p className="flex items-center gap-1.5 text-[11px] font-medium text-slate-400">
+                <MapPinIcon className="h-4 w-4 text-emerald-400" aria-hidden="true" />
+                Área Monitorada
+              </p>
+              <p className="text-xl font-bold text-white">
+                {formatArea(data.monitored_area_ha, areaUnit)}
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-1">
+              <p className="flex items-center gap-1.5 text-[11px] font-medium text-slate-400">
+                <FireIcon className="h-4 w-4 text-amber-400" aria-hidden="true" />
+                Risco de Incêndio
+              </p>
+              <span
+                className={`inline-block rounded-md border px-2 py-0.5 text-sm font-bold ${
+                  RISK_STYLES[data.fire_risk_level] ?? RISK_STYLES.Baixo
+                }`}
+              >
+                {data.fire_risk_level}
+              </span>
+            </div>
+
+            <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-1">
+              <p className="flex items-center gap-1.5 text-[11px] font-medium text-slate-400">
+                <ExclamationTriangleIcon className="h-4 w-4 text-rose-400" aria-hidden="true" />
+                Talhões Críticos
+              </p>
+              <p className="text-xl font-bold text-white">{data.critical_plots_count}</p>
+            </div>
+
+            <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-1">
+              <p className="flex items-center gap-1.5 text-[11px] font-medium text-slate-400">
+                <ChartBarIcon className="h-4 w-4 text-orange-400" aria-hidden="true" />
+                Perda de Vigor
+              </p>
+              <p className="text-xl font-bold text-white">
+                {formatArea(data.vigor_loss_area_ha, areaUnit)}
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-1">
+              <p className="flex items-center gap-1.5 text-[11px] font-medium text-slate-400">
+                <ArrowTrendingUpIcon className="h-4 w-4 text-sky-400" aria-hidden="true" />
+                Biomassa (% mês)
+              </p>
+              <p className="text-xl font-bold text-white">
+                {data.biomass_variation_pct >= 0 ? "+" : ""}
+                {data.biomass_variation_pct.toFixed(1)}%
+              </p>
+              <p className="text-[10px] text-slate-500">{data.biomass_note}</p>
+            </div>
+          </div>
+
+          <div className="grid gap-6 lg:grid-cols-2">
+            <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-3">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                Evolução Mensal (NDVI Médio)
+              </h3>
+              {data.monthly_evolution.length === 0 ? (
+                <p className="text-xs text-slate-500">
+                  Sem série mensal disponível até o momento.
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {data.monthly_evolution.map((pt) => (
+                    <div key={pt.month} className="space-y-1 text-xs">
+                      <div className="flex justify-between text-slate-300">
+                        <span>{pt.month}</span>
+                        <span>
+                          NDVI {pt.ndvi_mean.toFixed(2)}
+                          {pt.delta_pct !== null && (
+                            <span
+                              className={`ml-2 ${
+                                pt.delta_pct >= 0 ? "text-emerald-400" : "text-rose-400"
+                              }`}
+                            >
+                              ({pt.delta_pct >= 0 ? "+" : ""}
+                              {pt.delta_pct.toFixed(1)}%)
+                            </span>
+                          )}
+                        </span>
+                      </div>
+                      <div className="h-2 w-full rounded-full bg-slate-800 overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-emerald-500"
+                          style={{ width: `${Math.max(0, Math.min(100, pt.ndvi_mean * 100))}%` }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-3">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                Alertas e Inspeção Priorizada
+              </h3>
+              {data.alerts.length === 0 ? (
+                <p className="text-xs text-slate-500">
+                  Nenhum alerta de queda de vigor registrado para esta propriedade.
+                </p>
+              ) : (
+                <div className="space-y-2 max-h-64 overflow-y-auto">
+                  {data.alerts.map((alert) => (
+                    <div
+                      key={alert.id}
+                      className="rounded-lg border border-slate-800 bg-slate-900/80 p-3 text-xs space-y-2"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                            alert.severity === "CRÍTICA"
+                              ? "bg-rose-500/20 text-rose-300"
+                              : "bg-amber-500/20 text-amber-300"
+                          }`}
+                        >
+                          {alert.severity}
+                        </span>
+                        <select
+                          aria-label={`Status do alerta ${alert.id}`}
+                          disabled={updatingAlertId === alert.id}
+                          value={alert.status}
+                          onChange={(e) =>
+                            void handleStatusChange(
+                              alert.id,
+                              e.target.value as AlertItem["status"],
+                            )
+                          }
+                          className="rounded border border-slate-700 bg-slate-950 px-2 py-0.5 text-[11px] text-slate-200"
+                        >
+                          <option value="Novo">Novo</option>
+                          <option value="Inspeção Agendada">Inspeção Agendada</option>
+                          <option value="Resolvido">Resolvido</option>
+                        </select>
+                      </div>
+                      <p className="text-slate-200">{alert.message}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}

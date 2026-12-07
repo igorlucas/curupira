@@ -1,6 +1,7 @@
 import {
   ArrowLeftIcon,
   ArrowRightStartOnRectangleIcon,
+  ChartBarSquareIcon,
   GlobeAltIcon,
   MapIcon,
   ShieldCheckIcon,
@@ -10,6 +11,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AccountPanel } from "./features/account/AccountPanel";
 import { AdminPanel } from "./features/admin/AdminPanel";
 import { AuthPanel } from "./features/auth/AuthPanel";
+import { ExecutiveDashboard } from "./features/dashboard/ExecutiveDashboard";
 import { HomePage } from "./features/home/HomePage";
 import { PlotMapEditor } from "./features/map/PlotMapEditor";
 import { PropertiesSidebar } from "./features/properties/PropertiesSidebar";
@@ -34,7 +36,7 @@ export function App() {
   const [selectedPropertyId, setSelectedPropertyId] = useState<string | null>(null);
   const [plots, setPlots] = useState<Plot[]>([]);
   const [areaUnit, setAreaUnit] = useState<AreaUnit>("ha");
-  const [activeView, setActiveView] = useState<"map" | "account" | "admin">("map");
+  const [activeView, setActiveView] = useState<"map" | "dashboard" | "account" | "admin">("map");
   const [userRole, setUserRole] = useState<string>("user");
   const [showAuth, setShowAuth] = useState(false);
   const tokenRef = useRef<string | null>(token);
@@ -211,6 +213,23 @@ export function App() {
           )}
           <button
             type="button"
+            onClick={() => setActiveView((prev) => (prev === "dashboard" ? "map" : "dashboard"))}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-1.5 text-slate-200 hover:border-emerald-500 cursor-pointer"
+          >
+            {activeView === "dashboard" ? (
+              <>
+                <MapIcon className="h-4 w-4" aria-hidden="true" />
+                Voltar ao Mapa
+              </>
+            ) : (
+              <>
+                <ChartBarSquareIcon className="h-4 w-4" aria-hidden="true" />
+                Dashboard
+              </>
+            )}
+          </button>
+          <button
+            type="button"
             onClick={() => setActiveView((prev) => (prev === "account" ? "map" : "account"))}
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-1.5 text-slate-200 hover:border-emerald-500 cursor-pointer"
           >
@@ -263,6 +282,44 @@ export function App() {
             onUnauthorized={handleLogout}
             onAccountDeleted={handleLogout}
           />
+        ) : activeView === "dashboard" ? (
+          <>
+            <PropertiesSidebar
+              token={token}
+              properties={properties}
+              selectedPropertyId={selectedPropertyId}
+              areaUnit={areaUnit}
+              onSelect={setSelectedPropertyId}
+              onUnauthorized={handleLogout}
+              onCreated={(created, requestToken) => {
+                if (tokenRef.current !== requestToken) return;
+                setProperties((prev) => [created, ...prev]);
+                setSelectedPropertyId(created.id);
+              }}
+              onUpdated={(updated, requestToken) => {
+                if (tokenRef.current !== requestToken) return;
+                setProperties((prev) =>
+                  prev.map((prop) => (prop.id === updated.id ? updated : prop)),
+                );
+              }}
+              onDeleted={(deletedId, requestToken) => {
+                if (tokenRef.current !== requestToken) return;
+                setProperties((prev) => {
+                  const next = prev.filter((prop) => prop.id !== deletedId);
+                  if (selectedPropertyIdRef.current === deletedId) {
+                    setSelectedPropertyId(next[0]?.id ?? null);
+                  }
+                  return next;
+                });
+              }}
+            />
+            <ExecutiveDashboard
+              token={token}
+              propertyId={selectedPropertyId}
+              areaUnit={areaUnit}
+              onUnauthorized={handleLogout}
+            />
+          </>
         ) : activeView === "admin" && userRole === "admin" ? (
           <AdminPanel token={token} onUnauthorized={handleLogout} />
         ) : (
