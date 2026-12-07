@@ -68,7 +68,7 @@ def process_property_alerts(
     catalog = CopernicusSTACAdapter()
     total_processed = 0
     for plot in plots:
-        geom_geojson = dict(mapping(to_shape(plot.geom)))
+        geom_geojson = dict(mapping(to_shape(plot.polygon_geom)))
         total_processed += process_plot_observation(
             db=db,
             catalog=catalog,
