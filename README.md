@@ -67,6 +67,8 @@ docker compose down
 
 ### 3. Executar Localmente (Sem Docker para App)
 
+> **Observação:** Ao rodar fora do Docker, o backend (`backend/`) e o frontend (`frontend/`) procuram o arquivo `.env` no próprio diretório de execução. Caso personalize variáveis locais, copie ou aponte o `.env` para `backend/.env` e `frontend/.env`.
+
 Você ainda pode subir apenas o banco via Docker:
 
 ```bash
