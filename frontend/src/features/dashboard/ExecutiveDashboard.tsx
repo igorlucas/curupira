@@ -159,7 +159,7 @@ export function ExecutiveDashboard({
           {!data.last_valid_observation_at && (
             <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
               Ainda não há leituras Sentinel-2 para esta propriedade. Clique em{" "}
-              <strong>Atualizar</strong> para buscar os dados de satélite pela primeira vez.
+              <strong>Atualizar</strong> para buscar os dados de satélite.
             </div>
           )}
 
