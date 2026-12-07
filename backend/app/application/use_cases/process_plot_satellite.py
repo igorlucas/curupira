@@ -95,31 +95,33 @@ def process_plot_observation(
             )
             db.flush()
             if prev_metric is not None:
-                plot = db.get(PlotModel, plot_id)
-                if plot is not None:
-                    days_window = max(1, (scene.captured_at - prev_metric.captured_at).days)
-                    candidate = evaluate_vigor_drop_alert(
-                        plot_name=plot.name,
-                        reference_ndvi=prev_metric.ndvi_mean,
-                        current_ndvi=indices.ndvi_mean,
-                        days_window=days_window,
-                        observation_status=mask_result.status,
-                    )
-                    if candidate is not None:
-                        db.add(
-                            AlertModel(
-                                id=uuid4(),
-                                property_id=plot.property_id,
-                                plot_id=plot_id,
-                                severity=candidate.severity,
-                                status="Novo",
-                                drop_pct=candidate.drop_pct,
-                                days_window=candidate.days_window,
-                                message=candidate.message,
-                                created_at=now,
-                                updated_at=now,
-                            )
+                delta = scene.captured_at - prev_metric.captured_at
+                if delta <= timedelta(days=30):
+                    plot = db.get(PlotModel, plot_id)
+                    if plot is not None:
+                        days_window = max(1, delta.days)
+                        candidate = evaluate_vigor_drop_alert(
+                            plot_name=plot.name,
+                            reference_ndvi=prev_metric.ndvi_mean,
+                            current_ndvi=indices.ndvi_mean,
+                            days_window=days_window,
+                            observation_status=mask_result.status,
                         )
+                        if candidate is not None:
+                            db.add(
+                                AlertModel(
+                                    id=uuid4(),
+                                    property_id=plot.property_id,
+                                    plot_id=plot_id,
+                                    severity=candidate.severity,
+                                    status="Novo",
+                                    drop_pct=candidate.drop_pct,
+                                    days_window=candidate.days_window,
+                                    message=candidate.message,
+                                    created_at=now,
+                                    updated_at=now,
+                                )
+                            )
         processed += 1
 
     db.commit()
