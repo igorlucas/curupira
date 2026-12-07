@@ -208,6 +208,10 @@ export function PropertiesSidebar({
                             setEditAreaHa(String(prop.total_area_ha));
                             return;
                           }
+                          if (selectedPropertyId === prop.id) {
+                            setActionsVisibleId(prop.id);
+                            return;
+                          }
                           setActionsVisibleId(null);
                           setConfirmDeleteId(null);
                           onSelect(prop.id);
