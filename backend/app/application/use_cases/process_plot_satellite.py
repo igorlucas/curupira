@@ -38,7 +38,7 @@ def process_plot_observation(
     processed = 0
     now = datetime.now(UTC)
 
-    for scene in scenes:
+    for scene in sorted(scenes, key=lambda item: item.captured_at):
         already_exists = (
             db.execute(
                 select(SatelliteObservationModel.id).where(

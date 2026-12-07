@@ -50,3 +50,13 @@ def test_critical_drop_15_percent_or_more_returns_critica_with_expected_message(
     assert alert.message == (
         "Talhão 7 apresentou queda de 18% no vigor vegetativo nos últimos 20 dias"
     )
+
+
+def test_drop_outside_30_day_window_returns_none() -> None:
+    alert = evaluate_vigor_drop_alert(
+        plot_name="Talhão 7",
+        reference_ndvi=0.80,
+        current_ndvi=0.50,
+        days_window=31,
+    )
+    assert alert is None
