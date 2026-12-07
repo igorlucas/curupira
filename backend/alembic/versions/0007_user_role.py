@@ -15,8 +15,10 @@ def upgrade() -> None:
         "users",
         sa.Column("role", sa.String(length=20), nullable=False, server_default="user"),
     )
+    op.alter_column("users", "lgpd_consent_at", nullable=True)
     op.execute("UPDATE users SET role = 'admin' WHERE email = 'igorlucas.ti@outlook.com'")
 
 
 def downgrade() -> None:
+    op.alter_column("users", "lgpd_consent_at", nullable=False)
     op.drop_column("users", "role")

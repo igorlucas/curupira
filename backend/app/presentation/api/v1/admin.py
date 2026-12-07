@@ -126,7 +126,7 @@ def approve_access_request(
         email=req.email,
         password_hash=password_hasher.hash(payload.password),
         role="user",
-        lgpd_consent_at=now,
+        lgpd_consent_at=None,
         created_at=now,
     )
     req.status = "approved"
@@ -151,6 +151,11 @@ def reject_access_request(
     if req is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Solicitação não encontrada."
+        )
+    if req.status != "pending":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Solicitação já foi processada.",
         )
     req.status = "rejected"
     db.commit()
@@ -208,7 +213,7 @@ def create_user_by_admin(
         email=normalized_email,
         password_hash=password_hasher.hash(payload.password),
         role=payload.role,
-        lgpd_consent_at=now,
+        lgpd_consent_at=None,
         created_at=now,
     )
     db.add(new_user)
