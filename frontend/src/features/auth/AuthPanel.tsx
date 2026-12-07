@@ -50,9 +50,9 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
   return (
     <div className="w-full max-w-md rounded-2xl border border-emerald-900/50 bg-slate-900/80 p-8 shadow-2xl">
       <div className="mb-6">
-        <span className="inline-block rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-medium text-emerald-400">
-          Curupira • Silvicultura Inteligente
-        </span>
+        <p className="text-xs font-medium text-emerald-400">
+          Curupira - Silvicultura Inteligente
+        </p>
         <h1 className="mt-3 text-2xl font-bold text-white">
           {mode === "login" ? "Acessar Plataforma" : "Solicitar Acesso"}
         </h1>

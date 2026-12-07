@@ -174,9 +174,8 @@ export function App() {
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
       <header className="border-b border-slate-800 bg-slate-900/80 px-6 py-3 flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <span className="text-lg font-bold text-white">Curupira</span>
-          <span className="rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-xs text-emerald-300 ring-1 ring-emerald-500/30">
-            Silvicultura Inteligente
+          <span className="text-sm font-semibold text-white">
+            Curupira - Silvicultura Inteligente
           </span>
         </div>
         <div className="flex items-center gap-4 text-xs">
