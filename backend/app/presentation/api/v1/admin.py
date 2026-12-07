@@ -5,6 +5,7 @@ from uuid import UUID, uuid4
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, EmailStr, Field, field_validator
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.application.ports.auth_ports import PasswordHasherPort
@@ -169,7 +170,14 @@ def approve_access_request(
     )
     req.status = "approved"
     db.add(new_user)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Já existe um usuário cadastrado com este e-mail.",
+        ) from exc
     return AdminUserItem(
         id=new_user.id,
         name=new_user.name,
@@ -310,7 +318,14 @@ def create_user_by_admin(
         created_at=now,
     )
     db.add(new_user)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Já existe um usuário cadastrado com este e-mail.",
+        ) from exc
     return AdminUserItem(
         id=new_user.id,
         name=new_user.name,
@@ -360,7 +375,14 @@ def update_user_by_admin(
         user.role = payload.role
     if payload.password is not None:
         user.password_hash = password_hasher.hash(payload.password)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Já existe um usuário cadastrado com este e-mail.",
+        ) from exc
     return AdminUserItem(
         id=user.id,
         name=user.name,
