@@ -1,6 +1,6 @@
 import time
 from collections.abc import Callable
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 from app.application.ports.satellite_port import (
@@ -55,7 +55,8 @@ class CopernicusSTACAdapter(SatelliteCatalogPort):
     ) -> list[SatelliteScene]:
         from pystac_client import Client
 
-        datetime_range = f"{start_date.isoformat()}T00:00:00Z/{end_date.isoformat()}T23:59:59Z"
+        end_exclusive = (end_date + timedelta(days=1)).isoformat()
+        datetime_range = f"{start_date.isoformat()}T00:00:00Z/{end_exclusive}T00:00:00Z"
 
         def _query() -> list[SatelliteScene]:
             client = Client.open(self._stac_url)
@@ -126,7 +127,11 @@ class CopernicusSTACAdapter(SatelliteCatalogPort):
             ref_crs: Any,
             is_scl: bool = False,
         ) -> list[list[float]] | list[list[int]]:
-            if band_data.shape != ref_shape:
+            if (
+                band_data.shape != ref_shape
+                or src_transform != ref_transform
+                or src_crs != ref_crs
+            ):
                 dst = np.empty(ref_shape, dtype=band_data.dtype)
                 reproject(
                     source=band_data,
