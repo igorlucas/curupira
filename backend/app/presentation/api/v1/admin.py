@@ -349,7 +349,9 @@ def update_user_by_admin(
         user.name = payload.name
     if payload.role is not None:
         if user.role == "admin" and payload.role != "admin":
-            admin_ids = db.execute(select(UserModel.id).where(UserModel.role == "admin")).all()
+            admin_ids = db.execute(
+                select(UserModel.id).where(UserModel.role == "admin").with_for_update()
+            ).all()
             if len(admin_ids) <= 1:
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
@@ -382,5 +384,14 @@ def delete_user_by_admin(
     user = db.get(UserModel, user_id)
     if user is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Usuário não encontrado.")
+    if user.role == "admin":
+        admin_ids = db.execute(
+            select(UserModel.id).where(UserModel.role == "admin").with_for_update()
+        ).all()
+        if len(admin_ids) <= 1:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Não é possível excluir o único administrador do sistema.",
+            )
     db.delete(user)
     db.commit()
