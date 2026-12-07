@@ -193,33 +193,35 @@ export function PropertiesSidebar({
                       </div>
                     </form>
                   ) : (
-                    <div className="flex items-start justify-between gap-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (actionsVisibleId === prop.id) {
-                            setConfirmDeleteId(null);
-                            setActionsVisibleId(null);
-                            setEditingId(prop.id);
-                            setEditName(prop.name);
-                            setEditAreaHa(String(prop.total_area_ha));
-                            return;
-                          }
-                          setActionsVisibleId(null);
+                    <div
+                      onClick={() => {
+                        if (actionsVisibleId === prop.id) {
                           setConfirmDeleteId(null);
-                          onSelect(prop.id);
-                        }}
-                        onDoubleClick={() => setActionsVisibleId(prop.id)}
-                        title="Clique duas vezes para editar ou excluir"
-                        className="flex-1 text-left cursor-pointer"
-                      >
+                          setActionsVisibleId(null);
+                          setEditingId(prop.id);
+                          setEditName(prop.name);
+                          setEditAreaHa(String(prop.total_area_ha));
+                          return;
+                        }
+                        setActionsVisibleId(null);
+                        setConfirmDeleteId(null);
+                        onSelect(prop.id);
+                      }}
+                      onDoubleClick={() => setActionsVisibleId(prop.id)}
+                      title="Clique duas vezes para editar ou excluir"
+                      className="flex items-start justify-between gap-2 cursor-pointer"
+                    >
+                      <div className="flex-1 text-left">
                         <div className="font-semibold">{prop.name}</div>
                         <div className="text-xs text-slate-400">
                           Área declarada: {formatArea(prop.total_area_ha, areaUnit)}
                         </div>
-                      </button>
+                      </div>
                       {actionsVisibleId === prop.id && (
-                        <div className="flex items-center gap-1.5">
+                        <div
+                          className="flex items-center gap-1.5"
+                          onClick={(e) => e.stopPropagation()}
+                        >
                           <button
                             type="button"
                             onClick={() => {
