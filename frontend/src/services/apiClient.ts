@@ -235,7 +235,13 @@ export function listAdminUsers(token: string): Promise<AdminUser[]> {
 
 export function createAdminUser(
   token: string,
-  payload: { name: string; email: string; password: string; role: "admin" | "user" },
+  payload: {
+    name: string;
+    email: string;
+    password: string;
+    role: "admin" | "user";
+    lgpd_consent: boolean;
+  },
 ): Promise<AdminUser> {
   return requestJson(
     "/api/v1/admin/users",
