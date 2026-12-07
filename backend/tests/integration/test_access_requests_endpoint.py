@@ -66,6 +66,7 @@ def test_create_access_request_persists_and_rejects_whitespace() -> None:
             "organization": "   ",
             "phone": "  (69) 99999-9999  ",
             "interest": "  Monitoramento de 500 ha de eucalipto  ",
+            "lgpd_consent": True,
         },
     )
     assert r_ok.status_code == 201
@@ -83,6 +84,7 @@ def test_create_access_request_persists_and_rejects_whitespace() -> None:
             "name": "Maria Silva",
             "email": "maria@fazenda.com",
             "interest": "Nova tentativa com mesmo email",
+            "lgpd_consent": True,
         },
     )
     assert r_dup.status_code == 409

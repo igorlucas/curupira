@@ -79,6 +79,7 @@ export function submitAccessRequest(payload: {
   organization?: string;
   phone?: string;
   interest: string;
+  lgpd_consent: boolean;
 }): Promise<{ id: string; status: string }> {
   return requestJson("/api/v1/access-requests", {
     method: "POST",

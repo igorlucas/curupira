@@ -35,6 +35,7 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
           organization: organization.trim() || undefined,
           phone: phone.trim() || undefined,
           interest,
+          lgpd_consent: lgpdConsent,
         });
         setRequestSent(true);
         setLgpdConsent(false);
