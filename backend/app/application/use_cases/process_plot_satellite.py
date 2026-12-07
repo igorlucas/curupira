@@ -93,6 +93,7 @@ def process_plot_observation(
                     created_at=now,
                 )
             )
+            db.flush()
             if prev_metric is not None:
                 plot = db.get(PlotModel, plot_id)
                 if plot is not None:
