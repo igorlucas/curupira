@@ -24,7 +24,10 @@ class _FakeSession:
     def __init__(self) -> None:
         self.items: list[object] = []
 
-    def execute(self, _stmt: object) -> _FakeResult:
+    def execute(self, stmt: object) -> _FakeScalars:
+        # Retorna item apenas quando a consulta é sobre AccessRequestModel (e não UserModel)
+        if "users" in str(stmt):
+            return _FakeResult(None)
         return _FakeResult(self.items[0] if self.items else None)
 
     def add(self, item: object) -> None:

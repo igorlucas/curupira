@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.infrastructure.database.models import AccessRequestModel
+from app.infrastructure.database.models import AccessRequestModel, UserModel
 from app.presentation.api.v1.dependencies import get_db_session
 
 router = APIRouter(prefix="/api/v1/access-requests", tags=["Solicitações de Acesso"])
@@ -57,6 +57,17 @@ def create_access_request(
     db: Annotated[Session, Depends(get_db_session)],
 ) -> AccessRequestResponse:
     normalized_email = payload.email.lower()
+    existing_user = (
+        db.execute(select(UserModel).where(UserModel.email == normalized_email))
+        .scalars()
+        .first()
+    )
+    if existing_user is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Já existe uma conta cadastrada para este e-mail. Faça login.",
+        )
+
     existing = (
         db.execute(
             select(AccessRequestModel).where(
