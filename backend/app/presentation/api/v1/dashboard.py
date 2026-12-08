@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from geoalchemy2.shape import to_shape
 from pydantic import BaseModel
 from shapely.geometry import mapping
-from sqlalchemy import case, select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from app.domain.satellite.cloud_mask import is_observation_stale
@@ -22,6 +22,7 @@ from app.infrastructure.database.models import (
     PlotMetricModel,
     PlotModel,
     PropertyModel,
+    SatelliteObservationModel,
 )
 from app.presentation.api.v1.alerts import AlertItem
 from app.presentation.api.v1.dependencies import get_current_user_id, get_db_session
@@ -47,6 +48,7 @@ class PropertyDashboardResponse(BaseModel):
     biomass_note: str
     last_valid_observation_at: datetime | None
     is_stale: bool
+    cloudy_observations_count: int = 0
     monthly_evolution: list[MonthlyEvolutionItem]
     alerts: list[AlertItem]
 
@@ -157,6 +159,18 @@ def get_property_dashboard(
         )
     ]
 
+    cloudy_observations_count = 0
+    if plot_ids:
+        cloudy_observations_count = (
+            db.execute(
+                select(func.count(SatelliteObservationModel.id)).where(
+                    SatelliteObservationModel.plot_id.in_(plot_ids),
+                    SatelliteObservationModel.status == "CLOUDY_SKIPPED",
+                )
+            ).scalar()
+            or 0
+        )
+
     return PropertyDashboardResponse(
         property_id=prop.id,
         property_name=prop.name,
@@ -169,6 +183,7 @@ def get_property_dashboard(
         biomass_note=biomass_result.note,
         last_valid_observation_at=last_valid_at,
         is_stale=is_stale,
+        cloudy_observations_count=cloudy_observations_count,
         monthly_evolution=evolution,
         alerts=[
             AlertItem(

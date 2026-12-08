@@ -29,7 +29,20 @@ def process_plot_observation(
     """Processa cenas Sentinel-2 de um talhão e persiste observações e métricas válidas."""
     today = datetime.now(UTC).date()
     effective_end = end_date or today
-    effective_start = start_date or (effective_end - timedelta(days=30))
+    if start_date is not None:
+        effective_start = start_date
+    else:
+        has_valid_obs = (
+            db.execute(
+                select(SatelliteObservationModel.id).where(
+                    SatelliteObservationModel.plot_id == plot_id,
+                    SatelliteObservationModel.status == "VALID",
+                )
+            ).first()
+            is not None
+        )
+        lookback_days = 30 if has_valid_obs else 90
+        effective_start = effective_end - timedelta(days=lookback_days)
 
     # Serializa processamento concorrente do mesmo talhão na transação
     db.execute(select(PlotModel.id).where(PlotModel.id == plot_id).with_for_update()).first()
