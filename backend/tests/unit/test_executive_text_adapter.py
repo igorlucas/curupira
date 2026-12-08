@@ -1,0 +1,95 @@
+import json
+from datetime import UTC, datetime
+from unittest.mock import patch
+from urllib.error import URLError
+
+from app.application.ports.executive_text_port import (
+    ExecutiveAlertSummary,
+    ExecutiveMonthlyPoint,
+    ExecutiveReportInput,
+)
+from app.infrastructure.ai.executive_text_adapter import (
+    LLMExecutiveTextAdapter,
+    build_grounded_payload,
+)
+
+
+def _sample_input() -> ExecutiveReportInput:
+    return ExecutiveReportInput(
+        property_name="Fazenda Cassol",
+        monitored_area_ha=134223.84,
+        fire_risk_level="Moderado",
+        fire_risk_score=30.0,
+        critical_plots_count=1,
+        vigor_loss_area_ha=120.5,
+        biomass_variation_pct=2.4,
+        last_valid_observation_at=datetime(2026, 11, 12, tzinfo=UTC),
+        is_stale=True,
+        monthly_evolution=(
+            ExecutiveMonthlyPoint(month="2026-09", ndvi_mean=0.67, delta_pct=None),
+            ExecutiveMonthlyPoint(month="2026-11", ndvi_mean=0.69, delta_pct=3.3),
+        ),
+        alerts=(
+            ExecutiveAlertSummary(
+                severity="CRÍTICA",
+                status="Novo",
+                drop_pct=18.5,
+                days_window=15,
+                message="Queda acentuada de NDVI no Talhão A",
+            ),
+        ),
+    )
+
+
+def test_build_grounded_payload_has_zero_pii() -> None:
+    payload = build_grounded_payload(_sample_input())
+    serialized = json.dumps(payload, ensure_ascii=False).lower()
+
+    for forbidden_key in ("email", "cpf", "telefone", "phone", "user_id", "password"):
+        assert forbidden_key not in payload
+        assert forbidden_key not in serialized
+
+    assert payload["property_name"] == "Fazenda Cassol"
+    assert payload["monitored_area_ha"] == 134223.84
+    assert payload["fire_risk_level"] == "Moderado"
+
+
+def test_llm_adapter_uses_deterministic_fallback_when_no_api_key() -> None:
+    adapter = LLMExecutiveTextAdapter(api_key=None)
+    result = adapter.generate(_sample_input())
+
+    assert result.generated_by == "fallback"
+    assert "Fazenda Cassol" in result.resumo_executivo
+    assert "1 talhão(ões) crítico(s)" in result.areas_criticas
+    assert result.recomendacoes
+
+
+def test_llm_adapter_returns_llm_sections_on_success() -> None:
+    adapter = LLMExecutiveTextAdapter(api_key="test-key")
+    mock_response = {
+        "resumo_executivo": "Resumo gerado via LLM.",
+        "areas_criticas": "Talhão A em atenção.",
+        "recomendacoes": "Inspecionar Talhão A.",
+    }
+
+    with patch.object(adapter, "_call_llm", return_value=mock_response):
+        result = adapter.generate(_sample_input())
+
+    assert result.generated_by == "llm"
+    assert result.resumo_executivo == "Resumo gerado via LLM."
+    assert result.areas_criticas == "Talhão A em atenção."
+    assert result.recomendacoes == "Inspecionar Talhão A."
+
+
+def test_llm_adapter_falls_back_on_timeout_or_network_error() -> None:
+    adapter = LLMExecutiveTextAdapter(api_key="test-key")
+
+    with patch.object(adapter, "_call_llm", side_effect=TimeoutError("timeout")):
+        result_timeout = adapter.generate(_sample_input())
+    assert result_timeout.generated_by == "fallback"
+    assert result_timeout.resumo_executivo
+
+    with patch.object(adapter, "_call_llm", side_effect=URLError("offline")):
+        result_error = adapter.generate(_sample_input())
+    assert result_error.generated_by == "fallback"
+    assert result_error.areas_criticas
