@@ -9,6 +9,11 @@ from shapely.geometry import mapping
 from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
+from app.application.ports.executive_text_port import (
+    ExecutiveAlertSummary,
+    ExecutiveMonthlyPoint,
+    ExecutiveReportInput,
+)
 from app.domain.satellite.cloud_mask import is_observation_stale
 from app.domain.satellite.indices import compute_monthly_evolution
 from app.domain.satellite.strategies import (
@@ -17,6 +22,8 @@ from app.domain.satellite.strategies import (
     MvpFireRiskStrategy,
     PlotBiomassSample,
 )
+from app.infrastructure.ai.executive_text_adapter import LLMExecutiveTextAdapter
+from app.infrastructure.config.settings import get_settings
 from app.infrastructure.database.models import (
     AlertModel,
     PlotMetricModel,
@@ -41,10 +48,10 @@ class PropertyDashboardResponse(BaseModel):
     property_name: str
     monitored_area_ha: float
     fire_risk_level: str
-    fire_risk_score: float
+    fire_risk_score: float | None
     critical_plots_count: int
     vigor_loss_area_ha: float
-    biomass_variation_pct: float
+    biomass_variation_pct: float | None
     biomass_note: str
     last_valid_observation_at: datetime | None
     last_observation_at: datetime | None = None
@@ -139,12 +146,22 @@ def get_property_dashboard(
         p.area_ha for p in plots if p.id in active_loss_plot_ids
     )
 
-    fire_result = MvpFireRiskStrategy().evaluate(
-        FireRiskInput(
-            ndmi_mean=sum(latest_ndmis) / len(latest_ndmis) if latest_ndmis else 0.35
+    if not all_metrics:
+        fire_risk_level = "Indisponível"
+        fire_risk_score: float | None = None
+        biomass_variation_pct: float | None = None
+        biomass_note = "Aguardando primeira leitura Sentinel-2 válida."
+    else:
+        fire_result = MvpFireRiskStrategy().evaluate(
+            FireRiskInput(
+                ndmi_mean=sum(latest_ndmis) / len(latest_ndmis) if latest_ndmis else 0.35
+            )
         )
-    )
-    biomass_result = MvpBiomassEstimationStrategy().estimate(biomass_samples)
+        biomass_result = MvpBiomassEstimationStrategy().estimate(biomass_samples)
+        fire_risk_level = fire_result.level
+        fire_risk_score = fire_result.score
+        biomass_variation_pct = biomass_result.monthly_variation_pct
+        biomass_note = biomass_result.note
 
     last_valid_at = all_metrics[-1].captured_at if all_metrics else None
     is_stale = is_observation_stale(last_valid_at, datetime.now(UTC))
@@ -182,12 +199,12 @@ def get_property_dashboard(
         property_id=prop.id,
         property_name=prop.name,
         monitored_area_ha=monitored_area_ha,
-        fire_risk_level=fire_result.level,
-        fire_risk_score=fire_result.score,
+        fire_risk_level=fire_risk_level,
+        fire_risk_score=fire_risk_score,
         critical_plots_count=critical_plots_count,
         vigor_loss_area_ha=vigor_loss_area_ha,
-        biomass_variation_pct=biomass_result.monthly_variation_pct,
-        biomass_note=biomass_result.note,
+        biomass_variation_pct=biomass_variation_pct,
+        biomass_note=biomass_note,
         last_valid_observation_at=last_valid_at,
         last_observation_at=last_observation_at,
         is_stale=is_stale,
@@ -322,3 +339,69 @@ def get_property_map_layers(
         )
 
     return MapLayersResponse(property_id=prop.id, plots=items)
+
+
+class ExecutiveSummaryResponse(BaseModel):
+    property_id: UUID
+    resumo_executivo: str
+    areas_criticas: str
+    recomendacoes: str
+    generated_by: str
+
+
+@router.get(
+    "/properties/{property_id}/executive-summary",
+    response_model=ExecutiveSummaryResponse,
+)
+def get_property_executive_summary(
+    property_id: UUID,
+    user_id: Annotated[UUID, Depends(get_current_user_id)],
+    db: Annotated[Session, Depends(get_db_session)],
+) -> ExecutiveSummaryResponse:
+    dashboard = get_property_dashboard(property_id=property_id, user_id=user_id, db=db)
+    settings = get_settings()
+    generator = LLMExecutiveTextAdapter(
+        api_key=settings.llm_api_key,
+        api_url=settings.llm_api_url,
+        model=settings.llm_model,
+        timeout_seconds=settings.llm_timeout_seconds,
+    )
+    sections = generator.generate(
+        ExecutiveReportInput(
+            property_name=dashboard.property_name,
+            monitored_area_ha=dashboard.monitored_area_ha,
+            fire_risk_level=dashboard.fire_risk_level,
+            fire_risk_score=dashboard.fire_risk_score,
+            critical_plots_count=dashboard.critical_plots_count,
+            vigor_loss_area_ha=dashboard.vigor_loss_area_ha,
+            biomass_variation_pct=dashboard.biomass_variation_pct,
+            last_valid_observation_at=dashboard.last_valid_observation_at,
+            is_stale=dashboard.is_stale,
+            monthly_evolution=tuple(
+                ExecutiveMonthlyPoint(
+                    month=pt.month,
+                    ndvi_mean=pt.ndvi_mean,
+                    delta_pct=pt.delta_pct,
+                )
+                for pt in dashboard.monthly_evolution
+            ),
+            alerts=tuple(
+                ExecutiveAlertSummary(
+                    severity=a.severity,
+                    status=a.status,
+                    drop_pct=a.drop_pct,
+                    days_window=a.days_window,
+                    message=a.message,
+                )
+                for a in dashboard.alerts
+                if a.status != "Resolvido"
+            ),
+        )
+    )
+    return ExecutiveSummaryResponse(
+        property_id=dashboard.property_id,
+        resumo_executivo=sections.resumo_executivo,
+        areas_criticas=sections.areas_criticas,
+        recomendacoes=sections.recomendacoes,
+        generated_by=sections.generated_by,
+    )

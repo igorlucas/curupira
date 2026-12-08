@@ -40,6 +40,11 @@ class Settings(BaseSettings):
         """Converte lista de origens CORS separadas por vírgula."""
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
 
+    llm_api_key: str | None = None
+    llm_api_url: str = "https://api.openai.com/v1/chat/completions"
+    llm_model: str = "gpt-4o-mini"
+    llm_timeout_seconds: float = 10.0
+
 
 @lru_cache
 def get_settings() -> Settings:

@@ -90,10 +90,10 @@ export interface PropertyDashboardResponse {
   property_name: string;
   monitored_area_ha: number;
   fire_risk_level: string;
-  fire_risk_score: number;
+  fire_risk_score: number | null;
   critical_plots_count: number;
   vigor_loss_area_ha: number;
-  biomass_variation_pct: number;
+  biomass_variation_pct: number | null;
   biomass_note: string;
   last_valid_observation_at: string | null;
   last_observation_at?: string | null;
@@ -101,6 +101,14 @@ export interface PropertyDashboardResponse {
   cloudy_observations_count?: number;
   monthly_evolution: MonthlyEvolutionItem[];
   alerts: AlertItem[];
+}
+
+export interface ExecutiveSummaryResponse {
+  property_id: string;
+  resumo_executivo: string;
+  areas_criticas: string;
+  recomendacoes: string;
+  generated_by: string;
 }
 
 

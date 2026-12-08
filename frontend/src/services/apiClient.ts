@@ -1,6 +1,7 @@
 import type {
   AdminAccessRequest,
   AdminUser,
+  ExecutiveSummaryResponse,
   HealthResponse,
   Plot,
   Property,
@@ -160,6 +161,13 @@ export function listPlots(
   signal?: AbortSignal,
 ): Promise<Plot[]> {
   return requestJson(`/api/v1/properties/${propertyId}/plots`, { signal }, token);
+}
+
+export function fetchPropertyExecutiveSummary(
+  token: string,
+  propertyId: string,
+): Promise<ExecutiveSummaryResponse> {
+  return requestJson(`/api/v1/properties/${propertyId}/executive-summary`, {}, token);
 }
 
 export function createDrawnPlot(
