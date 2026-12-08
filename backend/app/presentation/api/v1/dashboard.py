@@ -1,5 +1,5 @@
-from datetime import UTC, datetime
 import unicodedata
+from datetime import UTC, datetime
 from typing import Annotated
 from urllib.parse import quote
 from uuid import UUID, uuid4
