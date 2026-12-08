@@ -135,3 +135,6 @@ def test_llm_adapter_falls_back_on_invalid_types_or_ungrounded_numbers() -> None
     }
     with patch.object(adapter, "_call_llm", return_value=legal_hallucination):
         assert adapter.generate(_sample_input()).generated_by == "fallback"
+
+    with patch.object(adapter, "_call_llm", side_effect=IndexError("empty choices")):
+        assert adapter.generate(_sample_input()).generated_by == "fallback"

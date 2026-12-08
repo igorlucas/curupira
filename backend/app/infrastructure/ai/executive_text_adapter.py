@@ -161,7 +161,10 @@ class LLMExecutiveTextAdapter(ExecutiveTextGeneratorPort):
         )
         with request.urlopen(req, timeout=self._timeout_seconds) as resp:
             raw = json.loads(resp.read().decode("utf-8"))
-        content = raw["choices"][0]["message"]["content"]
+        choices = raw.get("choices")
+        if not isinstance(choices, list) or not choices:
+            raise ValueError("Resposta LLM sem choices.")
+        content = choices[0]["message"]["content"]
         return json.loads(content)
 
     def _parse_ptbr_or_iso_number(self, token: str) -> float | None:
@@ -216,6 +219,15 @@ class LLMExecutiveTextAdapter(ExecutiveTextGeneratorPort):
         if any(term in lowered for term in forbidden_claims):
             return False
 
+        critical_count = int(payload.get("critical_plots_count", 0) or 0)
+        has_alerts = bool(payload.get("alerts"))
+        areas_lower = areas.lower()
+        if critical_count == 0 and not has_alerts:
+            if not any(neg in areas_lower for neg in ("nenhum", "sem ", "0 ")):
+                return False
+        elif not any(kw in areas_lower for kw in ("talhão", "talhões", "alerta")):
+            return False
+
         return True
 
     def generate(self, data: ExecutiveReportInput) -> ExecutiveReportSections:
@@ -255,6 +267,7 @@ class LLMExecutiveTextAdapter(ExecutiveTextGeneratorPort):
             http.client.HTTPException,
             OSError,
             TimeoutError,
+            IndexError,
             KeyError,
             ValueError,
             TypeError,
