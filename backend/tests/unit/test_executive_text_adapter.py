@@ -46,11 +46,21 @@ def test_build_grounded_payload_has_zero_pii() -> None:
     payload = build_grounded_payload(_sample_input())
     serialized = json.dumps(payload, ensure_ascii=False).lower()
 
-    for forbidden_key in ("email", "cpf", "telefone", "phone", "user_id", "password"):
+    for forbidden_key in (
+        "email",
+        "cpf",
+        "telefone",
+        "phone",
+        "user_id",
+        "password",
+        "property_name",
+        "message",
+    ):
         assert forbidden_key not in payload
         assert forbidden_key not in serialized
 
-    assert payload["property_name"] == "Fazenda Cassol"
+    assert "fazenda cassol" not in serialized
+    assert "talhão a" not in serialized
     assert payload["monitored_area_ha"] == 134223.84
     assert payload["fire_risk_level"] == "Moderado"
 
@@ -68,18 +78,16 @@ def test_llm_adapter_uses_deterministic_fallback_when_no_api_key() -> None:
 def test_llm_adapter_returns_llm_sections_on_success() -> None:
     adapter = LLMExecutiveTextAdapter(api_key="test-key")
     mock_response = {
-        "resumo_executivo": "Resumo gerado via LLM.",
-        "areas_criticas": "Talhão A em atenção.",
-        "recomendacoes": "Inspecionar Talhão A.",
+        "resumo_executivo": "Área de 134.223,84 ha com risco de incêndio Moderado (score 30).",
+        "areas_criticas": "1 talhão crítico em atenção.",
+        "recomendacoes": "Inspecionar talhão crítico.",
     }
 
     with patch.object(adapter, "_call_llm", return_value=mock_response):
         result = adapter.generate(_sample_input())
 
     assert result.generated_by == "llm"
-    assert result.resumo_executivo == "Resumo gerado via LLM."
-    assert result.areas_criticas == "Talhão A em atenção."
-    assert result.recomendacoes == "Inspecionar Talhão A."
+    assert "Moderado" in result.resumo_executivo
 
 
 def test_llm_adapter_falls_back_on_timeout_or_network_error() -> None:

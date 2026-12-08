@@ -14,7 +14,6 @@ from app.application.ports.executive_text_port import (
 def build_grounded_payload(data: ExecutiveReportInput) -> dict[str, Any]:
     """Constrói payload JSON estritamente ancorado nas métricas calculadas (zero PII)."""
     return {
-        "property_name": data.property_name,
         "monitored_area_ha": round(data.monitored_area_ha, 2),
         "fire_risk_level": data.fire_risk_level,
         "fire_risk_score": round(data.fire_risk_score, 1),
@@ -41,7 +40,6 @@ def build_grounded_payload(data: ExecutiveReportInput) -> dict[str, Any]:
                 "status": a.status,
                 "drop_pct": round(a.drop_pct, 1),
                 "days_window": a.days_window,
-                "message": a.message,
             }
             for a in data.alerts
         ],
@@ -166,22 +164,45 @@ class LLMExecutiveTextAdapter(ExecutiveTextGeneratorPort):
         content = raw["choices"][0]["message"]["content"]
         return json.loads(content)
 
-    def _is_grounded(self, text: str, payload: dict[str, Any]) -> bool:
-        """Verifica se números citados pelo LLM existem no payload estruturado."""
-        payload_numbers = {
-            m.lstrip("+-")
-            for m in re.findall(r"[+-]?\d+(?:[.,]\d+)?", json.dumps(payload, ensure_ascii=False))
-        }
-        # Permite números de formatação PT-BR equivalentes (ex.: 134.223,84 -> 134223.84)
-        for token in re.findall(r"\d+(?:[.,]\d+)*", text):
+    def _parse_ptbr_or_iso_number(self, token: str) -> float | None:
+        if "," in token and "." in token:
             normalized = token.replace(".", "").replace(",", ".")
-            raw_dot = token.replace(",", ".")
-            if (
-                token not in payload_numbers
-                and normalized not in payload_numbers
-                and raw_dot not in payload_numbers
-            ):
+        elif "," in token:
+            normalized = token.replace(",", ".")
+        else:
+            normalized = token
+        try:
+            return float(normalized)
+        except ValueError:
+            return None
+
+    def _is_grounded(
+        self,
+        resumo: str,
+        areas: str,
+        recs: str,
+        payload: dict[str, Any],
+    ) -> bool:
+        """Verifica grounding numérico (por valor) e consistência qualitativa básica."""
+        combined = f"{resumo} {areas} {recs}"
+        payload_floats: list[float] = []
+        for raw in re.findall(r"[+-]?\d+(?:\.\d+)?", json.dumps(payload, ensure_ascii=False)):
+            try:
+                payload_floats.append(abs(float(raw)))
+            except ValueError:
+                continue
+
+        for token in re.findall(r"\d+(?:[.,]\d+)*", combined):
+            val = self._parse_ptbr_or_iso_number(token)
+            if val is None:
                 return False
+            if not any(abs(val - p_val) <= max(0.5, 0.01 * p_val) for p_val in payload_floats):
+                return False
+
+        fire_level = str(payload.get("fire_risk_level", "")).lower()
+        if fire_level and fire_level not in resumo.lower():
+            return False
+
         return True
 
     def generate(self, data: ExecutiveReportInput) -> ExecutiveReportSections:
@@ -208,8 +229,7 @@ class LLMExecutiveTextAdapter(ExecutiveTextGeneratorPort):
             recs = raw_recs.strip()
             if not (resumo and areas and recs):
                 return self._fallback.generate(data)
-            combined = f"{resumo} {areas} {recs}"
-            if not self._is_grounded(combined, payload):
+            if not self._is_grounded(resumo, areas, recs, payload):
                 return self._fallback.generate(data)
             return ExecutiveReportSections(
                 resumo_executivo=resumo,
