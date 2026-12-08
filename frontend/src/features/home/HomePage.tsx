@@ -67,7 +67,7 @@ export function HomePage({ health, onEnter }: HomePageProps) {
                 <MapPinIcon className="h-4 w-4 text-emerald-400" aria-hidden="true" />
                 Propriedades & Perímetros
               </h2>
-              <p className="text-xs text-slate-400 leading-relaxed">
+              <p className="text-xs text-slate-400 leading-relaxed text-justify">
                 Desenhe o perímetro diretamente no mapa ou importe GeoJSON com cálculo automático da
                 área em hectares.
               </p>
@@ -77,7 +77,7 @@ export function HomePage({ health, onEnter }: HomePageProps) {
                 <Squares2X2Icon className="h-4 w-4 text-emerald-400" aria-hidden="true" />
                 Gestão de Talhões
               </h2>
-              <p className="text-xs text-slate-400 leading-relaxed">
+              <p className="text-xs text-slate-400 leading-relaxed text-justify">
                 Desenhe talhões manualmente ou importe em lote (GeoJSON, KML e Shapefile) com
                 validação espacial dentro do perímetro.
               </p>
@@ -87,7 +87,7 @@ export function HomePage({ health, onEnter }: HomePageProps) {
                 <GlobeAltIcon className="h-4 w-4 text-emerald-400" aria-hidden="true" />
                 Satélite &amp; Dashboard
               </h2>
-              <p className="text-xs text-slate-400 leading-relaxed">
+              <p className="text-xs text-slate-400 leading-relaxed text-justify">
                 Monitoramento Sentinel-2 com máscara de nuvens, camadas NDVI no mapa, risco de
                 incêndio e alertas automáticos de queda de vigor.
               </p>
@@ -97,7 +97,7 @@ export function HomePage({ health, onEnter }: HomePageProps) {
                 <GlobeAltIcon className="h-4 w-4 text-emerald-400" aria-hidden="true" />
                 Relatórios PDF + IA
               </h2>
-              <p className="text-xs text-slate-400 leading-relaxed">
+              <p className="text-xs text-slate-400 leading-relaxed text-justify">
                 Síntese executiva com grounding estrito (sem PII), fallback determinístico e
                 exportação em PDF pronta para compartilhamento.
               </p>
@@ -107,7 +107,7 @@ export function HomePage({ health, onEnter }: HomePageProps) {
                 <ExclamationTriangleIcon className="h-4 w-4 text-emerald-400" aria-hidden="true" />
                 Alertas &amp; Inspeção Priorizada
               </h2>
-              <p className="text-xs text-slate-400 leading-relaxed">
+              <p className="text-xs text-slate-400 leading-relaxed text-justify">
                 Detecção automática de queda de vigor e perda de biomassa por talhão, com fila de
                 inspeção em campo e atualização de status.
               </p>
@@ -117,7 +117,7 @@ export function HomePage({ health, onEnter }: HomePageProps) {
                 <ShieldCheckIcon className="h-4 w-4 text-emerald-400" aria-hidden="true" />
                 Privacidade
               </h2>
-              <p className="text-xs text-slate-400 leading-relaxed">
+              <p className="text-xs text-slate-400 leading-relaxed text-justify">
                 Isolamento estrito por usuário autenticado, exportação dos dados do titular e
                 exclusão completa da conta.
               </p>
