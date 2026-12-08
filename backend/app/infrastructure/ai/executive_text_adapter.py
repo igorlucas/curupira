@@ -194,7 +194,9 @@ class LLMExecutiveTextAdapter(ExecutiveTextGeneratorPort):
         for raw in re.findall(r"[+-]?\d+(?:\.\d+)?", json.dumps(payload, ensure_ascii=False)):
             try:
                 p_val = abs(float(raw))
-                allowed_values.update({p_val, round(p_val, 2), round(p_val, 1), float(round(p_val))})
+                allowed_values.update(
+                    {p_val, round(p_val, 2), round(p_val, 1), float(round(p_val))}
+                )
             except ValueError:
                 continue
 
