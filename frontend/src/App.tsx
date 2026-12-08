@@ -4,6 +4,7 @@ import {
   ChartBarSquareIcon,
   GlobeAltIcon,
   MapIcon,
+  QuestionMarkCircleIcon,
   ShieldCheckIcon,
   UserCircleIcon,
 } from "@heroicons/react/24/outline";
@@ -13,6 +14,7 @@ import { AdminPanel } from "./features/admin/AdminPanel";
 import { AuthPanel } from "./features/auth/AuthPanel";
 import { ExecutiveDashboard } from "./features/dashboard/ExecutiveDashboard";
 import { HomePage } from "./features/home/HomePage";
+import { UserManualModal } from "./features/help/UserManualModal";
 import { PlotMapEditor } from "./features/map/PlotMapEditor";
 import { PropertiesSidebar } from "./features/properties/PropertiesSidebar";
 import {
@@ -39,6 +41,7 @@ export function App() {
   const [activeView, setActiveView] = useState<"map" | "dashboard" | "account" | "admin">("map");
   const [userRole, setUserRole] = useState<string>("user");
   const [showAuth, setShowAuth] = useState(false);
+  const [showHelp, setShowHelp] = useState(false);
   const tokenRef = useRef<string | null>(token);
   tokenRef.current = token;
   const selectedPropertyIdRef = useRef<string | null>(null);
@@ -156,7 +159,16 @@ export function App() {
 
   if (!token) {
     if (!showAuth) {
-      return <HomePage health={health} onEnter={() => setShowAuth(true)} />;
+      return (
+        <>
+          <HomePage
+            health={health}
+            onEnter={() => setShowAuth(true)}
+            onOpenHelp={() => setShowHelp(true)}
+          />
+          {showHelp && <UserManualModal onClose={() => setShowHelp(false)} />}
+        </>
+      );
     }
     return (
       <main className="min-h-screen bg-slate-950 text-slate-100 flex flex-col items-center justify-center p-6 gap-4">
@@ -264,6 +276,14 @@ export function App() {
               )}
             </button>
           )}
+          <button
+            type="button"
+            onClick={() => setShowHelp(true)}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-1.5 text-slate-200 hover:border-emerald-500 cursor-pointer"
+          >
+            <QuestionMarkCircleIcon className="h-4 w-4" aria-hidden="true" />
+            Ajuda
+          </button>
           <button
             type="button"
             onClick={handleLogout}
@@ -376,6 +396,7 @@ export function App() {
           </>
         )}
       </main>
+      {showHelp && <UserManualModal onClose={() => setShowHelp(false)} />}
     </div>
   );
 }
