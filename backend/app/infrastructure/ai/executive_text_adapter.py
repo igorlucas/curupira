@@ -1,4 +1,6 @@
+import http.client
 import json
+import re
 from typing import Any
 from urllib import error, request
 
@@ -164,6 +166,24 @@ class LLMExecutiveTextAdapter(ExecutiveTextGeneratorPort):
         content = raw["choices"][0]["message"]["content"]
         return json.loads(content)
 
+    def _is_grounded(self, text: str, payload: dict[str, Any]) -> bool:
+        """Verifica se números citados pelo LLM existem no payload estruturado."""
+        payload_numbers = {
+            m.lstrip("+-")
+            for m in re.findall(r"[+-]?\d+(?:[.,]\d+)?", json.dumps(payload, ensure_ascii=False))
+        }
+        # Permite números de formatação PT-BR equivalentes (ex.: 134.223,84 -> 134223.84)
+        for token in re.findall(r"\d+(?:[.,]\d+)*", text):
+            normalized = token.replace(".", "").replace(",", ".")
+            raw_dot = token.replace(",", ".")
+            if (
+                token not in payload_numbers
+                and normalized not in payload_numbers
+                and raw_dot not in payload_numbers
+            ):
+                return False
+        return True
+
     def generate(self, data: ExecutiveReportInput) -> ExecutiveReportSections:
         if not self._api_key:
             return self._fallback.generate(data)
@@ -172,10 +192,24 @@ class LLMExecutiveTextAdapter(ExecutiveTextGeneratorPort):
         prompt = self._build_prompt(payload)
         try:
             parsed = self._call_llm(prompt)
-            resumo = str(parsed["resumo_executivo"]).strip()
-            areas = str(parsed["areas_criticas"]).strip()
-            recs = str(parsed["recomendacoes"]).strip()
+            if not isinstance(parsed, dict):
+                return self._fallback.generate(data)
+            raw_resumo = parsed.get("resumo_executivo")
+            raw_areas = parsed.get("areas_criticas")
+            raw_recs = parsed.get("recomendacoes")
+            if not (
+                isinstance(raw_resumo, str)
+                and isinstance(raw_areas, str)
+                and isinstance(raw_recs, str)
+            ):
+                return self._fallback.generate(data)
+            resumo = raw_resumo.strip()
+            areas = raw_areas.strip()
+            recs = raw_recs.strip()
             if not (resumo and areas and recs):
+                return self._fallback.generate(data)
+            combined = f"{resumo} {areas} {recs}"
+            if not self._is_grounded(combined, payload):
                 return self._fallback.generate(data)
             return ExecutiveReportSections(
                 resumo_executivo=resumo,
@@ -183,5 +217,13 @@ class LLMExecutiveTextAdapter(ExecutiveTextGeneratorPort):
                 recomendacoes=recs,
                 generated_by="llm",
             )
-        except (error.URLError, TimeoutError, KeyError, ValueError, TypeError):
+        except (
+            error.URLError,
+            http.client.HTTPException,
+            OSError,
+            TimeoutError,
+            KeyError,
+            ValueError,
+            TypeError,
+        ):
             return self._fallback.generate(data)

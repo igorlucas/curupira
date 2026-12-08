@@ -1,3 +1,4 @@
+import http.client
 import json
 from datetime import UTC, datetime
 from unittest.mock import patch
@@ -93,3 +94,28 @@ def test_llm_adapter_falls_back_on_timeout_or_network_error() -> None:
         result_error = adapter.generate(_sample_input())
     assert result_error.generated_by == "fallback"
     assert result_error.areas_criticas
+
+
+def test_llm_adapter_falls_back_on_invalid_types_or_ungrounded_numbers() -> None:
+    adapter = LLMExecutiveTextAdapter(api_key="test-key")
+
+    invalid_types = {
+        "resumo_executivo": None,
+        "areas_criticas": ["lista"],
+        "recomendacoes": "Texto",
+    }
+    with patch.object(adapter, "_call_llm", return_value=invalid_types):
+        assert adapter.generate(_sample_input()).generated_by == "fallback"
+
+    ungrounded = {
+        "resumo_executivo": "A propriedade perdeu 9999 hectares hoje.",
+        "areas_criticas": "Talhão A em atenção.",
+        "recomendacoes": "Inspecionar Talhão A.",
+    }
+    with patch.object(adapter, "_call_llm", return_value=ungrounded):
+        assert adapter.generate(_sample_input()).generated_by == "fallback"
+
+    with patch.object(
+        adapter, "_call_llm", side_effect=http.client.IncompleteRead(b"partial")
+    ):
+        assert adapter.generate(_sample_input()).generated_by == "fallback"
