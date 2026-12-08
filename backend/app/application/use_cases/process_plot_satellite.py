@@ -53,9 +53,13 @@ def process_plot_observation(
         end_date=effective_end,
     )
     processed = 0
+    valid_found = 0
+    checked = 0
     now = datetime.now(UTC)
 
-    for scene in sorted(scenes, key=lambda item: item.captured_at):
+    for scene in sorted(scenes, key=lambda item: item.captured_at, reverse=True):
+        if checked >= 5 or valid_found >= 2:
+            break
         already_exists = (
             db.execute(
                 select(SatelliteObservationModel.id).where(
@@ -69,6 +73,7 @@ def process_plot_observation(
             continue
 
         clip = catalog.read_band_clip(scene, geometry_geojson)
+        checked += 1
         mask_result = evaluate_scl_mask(clip.scl)
 
         obs_id = uuid4()
@@ -90,6 +95,7 @@ def process_plot_observation(
             continue
 
         if mask_result.status == "VALID":
+            valid_found += 1
             indices = compute_vegetation_indices(clip, mask_result.valid_mask)
             prev_metric = (
                 db.execute(

@@ -75,6 +75,7 @@ def process_property_alerts(
             plot_id=plot.id,
             geometry_geojson=geom_geojson,
         )
+        db.commit()
     return ProcessAlertsResponse(processed_scenes=total_processed)
 
 
