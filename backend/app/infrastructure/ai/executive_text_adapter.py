@@ -174,6 +174,8 @@ class LLMExecutiveTextAdapter(ExecutiveTextGeneratorPort):
             normalized = token.replace(".", "").replace(",", ".")
         elif "," in token:
             normalized = token.replace(",", ".")
+        elif re.fullmatch(r"[+-]?\d{1,3}(?:\.\d{3})+", token):
+            normalized = token.replace(".", "")
         else:
             normalized = token
         try:
@@ -195,7 +197,13 @@ class LLMExecutiveTextAdapter(ExecutiveTextGeneratorPort):
             try:
                 p_val = float(raw)
                 allowed_values.update(
-                    {p_val, round(p_val, 2), round(p_val, 1), float(round(p_val))}
+                    {
+                        p_val,
+                        round(p_val, 2),
+                        round(p_val, 1),
+                        float(round(p_val)),
+                        float(int(p_val)),
+                    }
                 )
             except ValueError:
                 continue
@@ -225,6 +233,17 @@ class LLMExecutiveTextAdapter(ExecutiveTextGeneratorPort):
             "autuação",
         )
         if any(term in lowered for term in forbidden_claims):
+            return False
+
+        if payload.get("is_stale") and any(
+            term in lowered for term in ("dados atuais", "leitura recente", "atualizado hoje")
+        ):
+            return False
+
+        biomass_var = float(payload.get("biomass_variation_pct", 0) or 0)
+        if biomass_var < 0 and any(
+            term in lowered for term in ("em aumento", "crescimento de biomassa", "alta de biomassa")
+        ):
             return False
 
         critical_count = int(payload.get("critical_plots_count", 0) or 0)
