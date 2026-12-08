@@ -43,23 +43,24 @@ def test_e2e_silviculture_pipeline_with_brazilian_polygon() -> None:
     assert brazilian_polygon["type"] == "Polygon"
 
     # 1. Máscara SCL: 80% vegetação (classe 4) e 20% nuvem (classe 9) -> VALID (>= 70%)
-    scl = np.full((10, 10), 4, dtype=np.uint8)
-    scl[:2, :] = 9
+    scl_arr = np.full((10, 10), 4, dtype=np.uint8)
+    scl_arr[:2, :] = 9
+    scl = scl_arr.tolist()
     mask_result = evaluate_scl_mask(scl)
     assert mask_result.status == "VALID"
     assert mask_result.valid_pixel_ratio == 0.8
 
     # 2. Índices espectrais: leitura anterior saudável vs leitura atual com queda de vigor
     prev_clip = BandClip(
-        b04=np.full((10, 10), 0.05, dtype=np.float32),
-        b08=np.full((10, 10), 0.35, dtype=np.float32),
-        b11=np.full((10, 10), 0.22, dtype=np.float32),
+        b04=np.full((10, 10), 0.05, dtype=np.float32).tolist(),
+        b08=np.full((10, 10), 0.35, dtype=np.float32).tolist(),
+        b11=np.full((10, 10), 0.22, dtype=np.float32).tolist(),
         scl=scl,
     )
     curr_clip = BandClip(
-        b04=np.full((10, 10), 0.10, dtype=np.float32),
-        b08=np.full((10, 10), 0.28, dtype=np.float32),
-        b11=np.full((10, 10), 0.26, dtype=np.float32),
+        b04=np.full((10, 10), 0.10, dtype=np.float32).tolist(),
+        b08=np.full((10, 10), 0.28, dtype=np.float32).tolist(),
+        b11=np.full((10, 10), 0.26, dtype=np.float32).tolist(),
         scl=scl,
     )
     prev_indices = compute_vegetation_indices(prev_clip, mask_result.valid_mask)
