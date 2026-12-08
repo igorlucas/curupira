@@ -49,7 +49,7 @@ const MILESTONES: {
     id: "Marco 5",
     title: "Piloto & Hardening",
     description: "Validação em área real de silvicultura, segurança e deploy em produção.",
-    status: "Próximo",
+    status: "Concluído",
   },
 ];
 
