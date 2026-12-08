@@ -50,7 +50,9 @@ Como o **Sentinel-2** é um sensor óptico (afetado por cobertura de nuvens) e a
   - Cenas com cobertura excessiva de nuvens sobre o talhão (limiar inicial sugerido: < 70% de área válida, ajustável em testes) não devem disparar alertas falsos de queda de vigor.
 - **Composição Temporal e Histórico Mensal:**
   - Para a **evolução mensal**, gerar compostos mensais livres de nuvens (ex.: mediana ou valor representativo dos pixels válidos no período).
-  - Quando um talhão passar muitos dias sem leitura limpa, o dashboard e o PDF devem sinalizar claramente *"Última leitura válida há X dias (cobertura de nuvens)"*.
+  - Quando um talhão passar muitos dias sem leitura limpa, o dashboard e o PDF devem sinalizar claramente *"Última leitura válida há X dias (cobertura de nuvens)"*, exibindo também a data da **última passagem do satélite** e diferenciando quando todas as cenas recentes estiverem cobertas por nuvens (sem exibir métricas estimadas enquanto não houver ao menos uma leitura válida).
+- **Janela Progressiva e Eficiência na Sincronização:**
+  - A consulta STAC aplica pré-filtro de cobertura de nuvens (`eo:cloud_cover <= 60%`) e janela progressiva (30 dias iniciais, expandindo para 31–90 dias apenas se o talhão ainda não possuir leitura válida), limitando a verificação às cenas mais recentes em paralelo por talhão para evitar timeouts.
 
 ### 2.2. Diretriz Inicial para Indicadores em Aberto (para validação na Arquitetura/Modelagem)
 - **Fator de Risco de Incêndio:** Como ainda está em aberto e sem cultura específica, a recomendação de baixo custo para o MVP é avaliar uma combinação de **estresse hídrico/secura espectral** derivada do próprio Sentinel-2 (ex.: índices **NDWI / NDMI** + queda recente de vigor) e, opcionalmente, **dados meteorológicos abertos gratuitos** (temperatura, umidade relativa e dias sem chuva via APIs abertas como Open-Meteo) para classificar em *Baixo / Moderado / Alto / Crítico*.
