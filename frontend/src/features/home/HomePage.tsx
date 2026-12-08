@@ -43,13 +43,13 @@ const MILESTONES: {
     id: "Marco 4",
     title: "Relatórios PDF + IA",
     description: "Resumos executivos auditáveis com grounding e exportação em PDF.",
-    status: "Próximo",
+    status: "Concluído",
   },
   {
     id: "Marco 5",
     title: "Piloto & Hardening",
     description: "Validação em área real de silvicultura, segurança e deploy em produção.",
-    status: "Planejado",
+    status: "Próximo",
   },
 ];
 
@@ -149,6 +149,16 @@ export function HomePage({ health, onEnter }: HomePageProps) {
               <p className="text-xs text-slate-400 leading-relaxed">
                 Monitoramento Sentinel-2 com máscara de nuvens, camadas NDVI no mapa, risco de
                 incêndio e alertas automáticos de queda de vigor.
+              </p>
+            </div>
+            <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5 space-y-2">
+              <h2 className="flex items-center gap-2 text-sm font-semibold text-white">
+                <GlobeAltIcon className="h-4 w-4 text-emerald-400" aria-hidden="true" />
+                Relatórios PDF + IA
+              </h2>
+              <p className="text-xs text-slate-400 leading-relaxed">
+                Síntese executiva com grounding estrito (sem PII), fallback determinístico e
+                exportação em PDF pronta para compartilhamento.
               </p>
             </div>
             <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5 space-y-2">
