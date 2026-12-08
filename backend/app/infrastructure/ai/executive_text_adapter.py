@@ -82,8 +82,8 @@ class DeterministicExecutiveTextGenerator(ExecutiveTextGeneratorPort):
                 else "indisponível"
             )
             resumo = (
-                f"A propriedade monitorada possui {data.monitored_area_ha:,.2f} ha "
-                f"monitorados, com {obs_info}{stale_note}. "
+                f"A propriedade possui {data.monitored_area_ha:,.2f} ha cadastrados, "
+                f"com {obs_info}{stale_note}. "
                 f"O risco de incêndio atual é {data.fire_risk_level} "
                 f"(score {score_text}) e a variação mensal estimada de "
                 f"biomassa é de {biomass_text}."

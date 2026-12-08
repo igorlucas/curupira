@@ -427,15 +427,21 @@ export function ExecutiveDashboard({
               <div className="grid gap-3 md:grid-cols-3 text-xs">
                 <div className="space-y-1">
                   <p className="font-semibold text-emerald-300">Resumo Executivo</p>
-                  <p className="text-slate-300 leading-relaxed">{summary.resumo_executivo}</p>
+                  <p className="text-slate-300 leading-relaxed text-justify">
+                    {summary.resumo_executivo}
+                  </p>
                 </div>
                 <div className="space-y-1">
                   <p className="font-semibold text-amber-300">Áreas Críticas</p>
-                  <p className="text-slate-300 leading-relaxed">{summary.areas_criticas}</p>
+                  <p className="text-slate-300 leading-relaxed text-justify">
+                    {summary.areas_criticas}
+                  </p>
                 </div>
                 <div className="space-y-1">
                   <p className="font-semibold text-sky-300">Recomendações</p>
-                  <p className="text-slate-300 leading-relaxed">{summary.recomendacoes}</p>
+                  <p className="text-slate-300 leading-relaxed text-justify">
+                    {summary.recomendacoes}
+                  </p>
                 </div>
               </div>
             </div>

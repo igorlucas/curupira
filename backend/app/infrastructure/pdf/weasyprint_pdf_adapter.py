@@ -105,7 +105,7 @@ class WeasyPrintPDFAdapter:
     font-size: 13px; color: #065f46; border-bottom: 1px solid #e2e8f0;
     padding-bottom: 4px; margin: 14px 0 6px 0;
   }}
-  p {{ margin: 0 0 8px 0; }}
+  p {{ margin: 0 0 8px 0; text-align: justify; }}
   table {{ width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 10px; }}
   th, td {{ border: 1px solid #cbd5e1; padding: 6px; text-align: left; }}
   th {{ background: #f1f5f9; color: #334155; }}
