@@ -1,5 +1,7 @@
 from datetime import UTC, datetime
+import unicodedata
 from typing import Annotated
+from urllib.parse import quote
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
@@ -460,8 +462,14 @@ def export_property_pdf_report(
         )
     )
     now = datetime.now(UTC)
+    ascii_name = (
+        unicodedata.normalize("NFKD", dashboard.property_name)
+        .encode("ascii", "ignore")
+        .decode("ascii")
+    )
     safe_name = "".join(
-        ch if ch.isalnum() or ch in ("-", "_") else "_" for ch in dashboard.property_name
+        ch if ch.isascii() and (ch.isalnum() or ch in ("-", "_")) else "_"
+        for ch in ascii_name
     ).strip("_") or "propriedade"
     filename = f"relatorio-curupira-{safe_name}-{now.strftime('%Y%m%d')}.pdf"
 
@@ -507,5 +515,9 @@ def export_property_pdf_report(
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        headers={
+            "Content-Disposition": (
+                f'attachment; filename="{filename}"; filename*=UTF-8\'\'{quote(filename)}'
+            )
+        },
     )
