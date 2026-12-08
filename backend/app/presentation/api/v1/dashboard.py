@@ -384,6 +384,7 @@ def get_property_executive_summary(
                     message=a.message,
                 )
                 for a in dashboard.alerts
+                if a.status != "Resolvido"
             ),
         )
     )

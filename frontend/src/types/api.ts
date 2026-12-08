@@ -103,6 +103,14 @@ export interface PropertyDashboardResponse {
   alerts: AlertItem[];
 }
 
+export interface ExecutiveSummaryResponse {
+  property_id: string;
+  resumo_executivo: string;
+  areas_criticas: string;
+  recomendacoes: string;
+  generated_by: string;
+}
+
 
 export interface MapLayerPlotItem {
   plot_id: string;

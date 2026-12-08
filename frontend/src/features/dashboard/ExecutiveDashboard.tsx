@@ -10,10 +10,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ApiError,
   fetchPropertyDashboard,
+  fetchPropertyExecutiveSummary,
   processPropertyAlerts,
   updateAlertStatus,
 } from "../../services/apiClient";
-import type { AlertItem, PropertyDashboardResponse } from "../../types/api";
+import type {
+  AlertItem,
+  ExecutiveSummaryResponse,
+  PropertyDashboardResponse,
+} from "../../types/api";
 import { type AreaUnit, formatArea } from "../../utils/geo";
 
 interface ExecutiveDashboardProps {
@@ -37,6 +42,7 @@ export function ExecutiveDashboard({
   onUnauthorized,
 }: ExecutiveDashboardProps) {
   const [data, setData] = useState<PropertyDashboardResponse | null>(null);
+  const [summary, setSummary] = useState<ExecutiveSummaryResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [updatingAlertId, setUpdatingAlertId] = useState<string | null>(null);
@@ -61,9 +67,13 @@ export function ExecutiveDashboard({
           await processPropertyAlerts(token, targetPropertyId);
           if (requestSeqRef.current !== seq || propertyIdRef.current !== targetPropertyId) return;
         }
-        const res = await fetchPropertyDashboard(token, targetPropertyId);
+        const [res, summaryRes] = await Promise.all([
+          fetchPropertyDashboard(token, targetPropertyId),
+          fetchPropertyExecutiveSummary(token, targetPropertyId),
+        ]);
         if (requestSeqRef.current !== seq || propertyIdRef.current !== targetPropertyId) return;
         setData(res);
+        setSummary(summaryRes);
       } catch (err: unknown) {
         if (requestSeqRef.current !== seq || propertyIdRef.current !== targetPropertyId) return;
         if (err instanceof ApiError && err.status === 401) {
@@ -358,6 +368,33 @@ export function ExecutiveDashboard({
               )}
             </div>
           </div>
+
+          {summary && (
+            <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-300">
+                  Síntese Executiva
+                </h3>
+                <span className="rounded-full border border-slate-700 px-2 py-0.5 text-[10px] text-slate-400">
+                  {summary.generated_by === "llm" ? "IA Grounded" : "Determinístico"}
+                </span>
+              </div>
+              <div className="grid gap-3 md:grid-cols-3 text-xs">
+                <div className="space-y-1">
+                  <p className="font-semibold text-emerald-300">Resumo Executivo</p>
+                  <p className="text-slate-300 leading-relaxed">{summary.resumo_executivo}</p>
+                </div>
+                <div className="space-y-1">
+                  <p className="font-semibold text-amber-300">Áreas Críticas</p>
+                  <p className="text-slate-300 leading-relaxed">{summary.areas_criticas}</p>
+                </div>
+                <div className="space-y-1">
+                  <p className="font-semibold text-sky-300">Recomendações</p>
+                  <p className="text-slate-300 leading-relaxed">{summary.recomendacoes}</p>
+                </div>
+              </div>
+            </div>
+          )}
         </>
       )}
     </section>
