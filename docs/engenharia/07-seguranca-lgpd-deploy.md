@@ -35,9 +35,12 @@
    ```
    Ajustar no `.env`:
    - `APP_ENV=production`
+   - `POSTGRES_PASSWORD=<senha-forte-unica>` (e atualizar `DATABASE_URL` com a mesma senha)
    - `JWT_SECRET_KEY=<chave-aleatoria-min-32-chars>`
    - `CORS_ORIGINS=https://seu-dominio.com.br`
    - `VITE_API_BASE_URL=https://api.seu-dominio.com.br`
+
+   > **Importante (Exposição do PostgreSQL):** em produção, remova `ports: ["5432:5432"]` do serviço `postgres` no `docker-compose.yml` (ou vincule apenas a `127.0.0.1:5432:5432` e bloqueie a porta `5432` no firewall UFW).
 
 2. **Subir a stack e aplicar migrações**:
    ```bash
@@ -45,12 +48,24 @@
    docker exec curupira-backend alembic upgrade head
    ```
 
-3. **TLS/HTTPS automático com Caddy (recomendado pelo baixo custo e zero manutenção)**:
+3. **TLS/HTTPS automático e headers de segurança com Caddy**:
    ```caddyfile
    seu-dominio.com.br {
+       header {
+           Strict-Transport-Security "max-age=31536000; includeSubDomains"
+           X-Content-Type-Options "nosniff"
+           X-Frame-Options "DENY"
+           Referrer-Policy "strict-origin-when-cross-origin"
+       }
        reverse_proxy localhost:3001
    }
    api.seu-dominio.com.br {
+       header {
+           Strict-Transport-Security "max-age=31536000; includeSubDomains"
+           X-Content-Type-Options "nosniff"
+           X-Frame-Options "DENY"
+           Referrer-Policy "strict-origin-when-cross-origin"
+       }
        reverse_proxy localhost:8000
    }
    ```
