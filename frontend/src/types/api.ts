@@ -96,6 +96,7 @@ export interface PropertyDashboardResponse {
   biomass_variation_pct: number;
   biomass_note: string;
   last_valid_observation_at: string | null;
+  last_observation_at?: string | null;
   is_stale: boolean;
   cloudy_observations_count?: number;
   monthly_evolution: MonthlyEvolutionItem[];

@@ -125,6 +125,8 @@ export function ExecutiveDashboard({
             {data?.last_valid_observation_at
               ? `Última leitura limpa: ${new Date(data.last_valid_observation_at).toLocaleDateString("pt-BR")}`
               : "Nenhuma leitura Sentinel-2 limpa registrada ainda."}
+            {data?.last_observation_at &&
+              ` • Última passagem do satélite: ${new Date(data.last_observation_at).toLocaleDateString("pt-BR")}`}
             {data?.is_stale && " • Defasagem > 20 dias (nuvens ou sem coleta)"}
           </p>
         </div>

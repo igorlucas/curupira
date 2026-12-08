@@ -47,6 +47,7 @@ class PropertyDashboardResponse(BaseModel):
     biomass_variation_pct: float
     biomass_note: str
     last_valid_observation_at: datetime | None
+    last_observation_at: datetime | None = None
     is_stale: bool
     cloudy_observations_count: int = 0
     monthly_evolution: list[MonthlyEvolutionItem]
@@ -160,6 +161,7 @@ def get_property_dashboard(
     ]
 
     cloudy_observations_count = 0
+    last_observation_at: datetime | None = None
     if plot_ids:
         cloudy_observations_count = (
             db.execute(
@@ -170,6 +172,11 @@ def get_property_dashboard(
             ).scalar()
             or 0
         )
+        last_observation_at = db.execute(
+            select(func.max(SatelliteObservationModel.captured_at)).where(
+                SatelliteObservationModel.plot_id.in_(plot_ids)
+            )
+        ).scalar()
 
     return PropertyDashboardResponse(
         property_id=prop.id,
@@ -182,6 +189,7 @@ def get_property_dashboard(
         biomass_variation_pct=biomass_result.monthly_variation_pct,
         biomass_note=biomass_result.note,
         last_valid_observation_at=last_valid_at,
+        last_observation_at=last_observation_at,
         is_stale=is_stale,
         cloudy_observations_count=cloudy_observations_count,
         monthly_evolution=evolution,
