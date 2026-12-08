@@ -48,10 +48,10 @@ class PropertyDashboardResponse(BaseModel):
     property_name: str
     monitored_area_ha: float
     fire_risk_level: str
-    fire_risk_score: float
+    fire_risk_score: float | None
     critical_plots_count: int
     vigor_loss_area_ha: float
-    biomass_variation_pct: float
+    biomass_variation_pct: float | None
     biomass_note: str
     last_valid_observation_at: datetime | None
     last_observation_at: datetime | None = None
@@ -146,12 +146,22 @@ def get_property_dashboard(
         p.area_ha for p in plots if p.id in active_loss_plot_ids
     )
 
-    fire_result = MvpFireRiskStrategy().evaluate(
-        FireRiskInput(
-            ndmi_mean=sum(latest_ndmis) / len(latest_ndmis) if latest_ndmis else 0.35
+    if last_valid_at is None:
+        fire_risk_level = "Indisponível"
+        fire_risk_score: float | None = None
+        biomass_variation_pct: float | None = None
+        biomass_note = "Aguardando primeira leitura Sentinel-2 válida."
+    else:
+        fire_result = MvpFireRiskStrategy().evaluate(
+            FireRiskInput(
+                ndmi_mean=sum(latest_ndmis) / len(latest_ndmis) if latest_ndmis else 0.35
+            )
         )
-    )
-    biomass_result = MvpBiomassEstimationStrategy().estimate(biomass_samples)
+        biomass_result = MvpBiomassEstimationStrategy().estimate(biomass_samples)
+        fire_risk_level = fire_result.level
+        fire_risk_score = fire_result.score
+        biomass_variation_pct = biomass_result.monthly_variation_pct
+        biomass_note = biomass_result.note
 
     last_valid_at = all_metrics[-1].captured_at if all_metrics else None
     is_stale = is_observation_stale(last_valid_at, datetime.now(UTC))
@@ -189,12 +199,12 @@ def get_property_dashboard(
         property_id=prop.id,
         property_name=prop.name,
         monitored_area_ha=monitored_area_ha,
-        fire_risk_level=fire_result.level,
-        fire_risk_score=fire_result.score,
+        fire_risk_level=fire_risk_level,
+        fire_risk_score=fire_risk_score,
         critical_plots_count=critical_plots_count,
         vigor_loss_area_ha=vigor_loss_area_ha,
-        biomass_variation_pct=biomass_result.monthly_variation_pct,
-        biomass_note=biomass_result.note,
+        biomass_variation_pct=biomass_variation_pct,
+        biomass_note=biomass_note,
         last_valid_observation_at=last_valid_at,
         last_observation_at=last_observation_at,
         is_stale=is_stale,

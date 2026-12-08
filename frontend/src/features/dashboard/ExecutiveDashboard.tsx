@@ -56,10 +56,12 @@ export function ExecutiveDashboard({
       const targetPropertyId = propertyId;
       if (!targetPropertyId) {
         setData(null);
+        setSummary(null);
         setLoading(false);
         return;
       }
       setData((prev) => (prev?.property_id === targetPropertyId ? prev : null));
+      setSummary((prev) => (prev?.property_id === targetPropertyId ? prev : null));
       setLoading(true);
       setError(null);
       try {

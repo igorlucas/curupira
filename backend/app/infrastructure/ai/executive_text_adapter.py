@@ -16,10 +16,16 @@ def build_grounded_payload(data: ExecutiveReportInput) -> dict[str, Any]:
     return {
         "monitored_area_ha": round(data.monitored_area_ha, 2),
         "fire_risk_level": data.fire_risk_level,
-        "fire_risk_score": round(data.fire_risk_score, 1),
+        "fire_risk_score": (
+            round(data.fire_risk_score, 1) if data.fire_risk_score is not None else None
+        ),
         "critical_plots_count": data.critical_plots_count,
         "vigor_loss_area_ha": round(data.vigor_loss_area_ha, 2),
-        "biomass_variation_pct": round(data.biomass_variation_pct, 1),
+        "biomass_variation_pct": (
+            round(data.biomass_variation_pct, 1)
+            if data.biomass_variation_pct is not None
+            else None
+        ),
         "last_valid_observation_at": (
             data.last_valid_observation_at.date().isoformat()
             if data.last_valid_observation_at
@@ -65,12 +71,22 @@ class DeterministicExecutiveTextGenerator(ExecutiveTextGeneratorPort):
                 "talhões críticos e biomassa aguardam a primeira coleta válida."
             )
         else:
+            score_text = (
+                f"{data.fire_risk_score:.1f}/100"
+                if data.fire_risk_score is not None
+                else "indisponível"
+            )
+            biomass_text = (
+                f"{data.biomass_variation_pct:+.1f}%"
+                if data.biomass_variation_pct is not None
+                else "indisponível"
+            )
             resumo = (
                 f"A propriedade monitorada possui {data.monitored_area_ha:,.2f} ha "
                 f"monitorados, com {obs_info}{stale_note}. "
                 f"O risco de incêndio atual é {data.fire_risk_level} "
-                f"(score {data.fire_risk_score:.1f}/100) e a variação mensal estimada de "
-                f"biomassa é de {data.biomass_variation_pct:+.1f}%."
+                f"(score {score_text}) e a variação mensal estimada de "
+                f"biomassa é de {biomass_text}."
             )
 
         if data.critical_plots_count == 0 and not data.alerts:

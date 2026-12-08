@@ -30,10 +30,10 @@ class ExecutiveReportInput:
     property_name: str
     monitored_area_ha: float
     fire_risk_level: str
-    fire_risk_score: float
+    fire_risk_score: float | None
     critical_plots_count: int
     vigor_loss_area_ha: float
-    biomass_variation_pct: float
+    biomass_variation_pct: float | None
     last_valid_observation_at: datetime | None
     is_stale: bool
     monthly_evolution: tuple[ExecutiveMonthlyPoint, ...] = ()
