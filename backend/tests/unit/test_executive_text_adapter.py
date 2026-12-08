@@ -70,7 +70,7 @@ def test_llm_adapter_uses_deterministic_fallback_when_no_api_key() -> None:
     result = adapter.generate(_sample_input())
 
     assert result.generated_by == "fallback"
-    assert "A propriedade monitorada" in result.resumo_executivo
+    assert "A propriedade possui" in result.resumo_executivo
     assert "1 talhão(ões) crítico(s)" in result.areas_criticas
     assert result.recomendacoes
 
