@@ -3,6 +3,7 @@ import {
   ExclamationTriangleIcon,
   GlobeAltIcon,
   MapPinIcon,
+  QuestionMarkCircleIcon,
   ShieldCheckIcon,
   Squares2X2Icon,
 } from "@heroicons/react/24/outline";
@@ -11,9 +12,10 @@ import type { HealthResponse } from "../../types/api";
 interface HomePageProps {
   health: HealthResponse | null;
   onEnter: () => void;
+  onOpenHelp: () => void;
 }
 
-export function HomePage({ health, onEnter }: HomePageProps) {
+export function HomePage({ health, onEnter, onOpenHelp }: HomePageProps) {
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
       <header className="border-b border-slate-800/80 px-6 py-4">
@@ -24,14 +26,24 @@ export function HomePage({ health, onEnter }: HomePageProps) {
             </span>
             <span className="font-semibold tracking-tight text-white">Curupira</span>
           </div>
-          <button
-            type="button"
-            onClick={onEnter}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-500 transition-colors cursor-pointer"
-          >
-            Entrar
-            <ArrowRightIcon className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onOpenHelp}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3.5 py-2 text-xs font-medium text-slate-200 hover:border-emerald-500 transition-colors cursor-pointer"
+            >
+              <QuestionMarkCircleIcon className="h-4 w-4" aria-hidden="true" />
+              Ajuda
+            </button>
+            <button
+              type="button"
+              onClick={onEnter}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-500 transition-colors cursor-pointer"
+            >
+              Entrar
+              <ArrowRightIcon className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
         </div>
       </header>
 
