@@ -1,0 +1,56 @@
+# Revisão de Segurança, Checklist LGPD e Guia de Deploy (Issue #16)
+
+## 1. Revisão de Segurança
+
+- **Segredos e JWT (`settings.py`)**: fora de `development`/`test`, a aplicação bloqueia inicialização com `JWT_SECRET_KEY` padrão ou menor que 32 caracteres.
+- **Isolamento por Proprietário (Multi-tenant)**: todos os endpoints de propriedades, talhões, alertas, dashboard e exportação PDF filtram explicitamente `PropertyModel.user_id == user_id`.
+- **Trilha de Auditoria (`AUDIT_LOG`)**: ações sensíveis de autenticação, privacidade e gestão ficam registradas em `audit_logs`.
+- **Zero PII em IA Externa**: `build_grounded_payload` e `DeterministicExecutiveTextGenerator` não enviam nem expõem `email`, `cpf`, `telefone`, `property_name` ou `alerts[].message` ao provedor LLM.
+- **Headers de Segurança (Proxy Reverso em Produção)**: configurar `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` e `Referrer-Policy: strict-origin-when-cross-origin` com TLS 1.2+ (Let's Encrypt).
+
+---
+
+## 2. Checklist LGPD
+
+- [x] **Coleta mínima e finalidade**: apenas dados cadastrais essenciais e geometrias das propriedades.
+- [x] **Isolamento e controle de acesso**: cada usuário acessa apenas seus próprios recursos (e solicitações de acesso exigem aprovação administrativa).
+- [x] **Exportação de dados do titular**: `GET /api/v1/privacy/export` retorna os dados do titular em formato portável.
+- [x] **Exclusão completa da conta**: `DELETE /api/v1/privacy/account` remove a conta e cascateia propriedades, talhões, métricas, alertas e relatórios.
+- [x] **Minimização em serviços externos**: zero PII enviado ao catálogo Copernicus STAC (apenas geometria/data) e ao adaptador LLM (apenas métricas numéricas).
+
+---
+
+## 3. Guia de Deploy em VPS Única de Baixo Custo (Open Source)
+
+### Requisitos Mínimos
+- **VPS**: 2 vCPU, 2–4 GB RAM, 20 GB SSD (ex.: Hetzner, DigitalOcean, Oracle Cloud ou Contabo).
+- **SO**: Ubuntu 24.04 LTS com **Docker** e **Docker Compose** instalados.
+
+### Passo a Passo
+1. **Clonar repositório e configurar `.env`**:
+   ```bash
+   git clone https://github.com/igorlucas/curupira.git
+   cd curupira
+   cp .env.example .env
+   ```
+   Ajustar no `.env`:
+   - `APP_ENV=production`
+   - `JWT_SECRET_KEY=<chave-aleatoria-min-32-chars>`
+   - `CORS_ORIGINS=https://seu-dominio.com.br`
+   - `VITE_API_BASE_URL=https://api.seu-dominio.com.br`
+
+2. **Subir a stack e aplicar migrações**:
+   ```bash
+   docker compose up -d --build
+   docker exec curupira-backend alembic upgrade head
+   ```
+
+3. **TLS/HTTPS automático com Caddy (recomendado pelo baixo custo e zero manutenção)**:
+   ```caddyfile
+   seu-dominio.com.br {
+       reverse_proxy localhost:3001
+   }
+   api.seu-dominio.com.br {
+       reverse_proxy localhost:8000
+   }
+   ```
