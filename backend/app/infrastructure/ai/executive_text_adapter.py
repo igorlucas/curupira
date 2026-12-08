@@ -193,14 +193,14 @@ class LLMExecutiveTextAdapter(ExecutiveTextGeneratorPort):
         allowed_values: set[float] = set()
         for raw in re.findall(r"[+-]?\d+(?:\.\d+)?", json.dumps(payload, ensure_ascii=False)):
             try:
-                p_val = abs(float(raw))
+                p_val = float(raw)
                 allowed_values.update(
                     {p_val, round(p_val, 2), round(p_val, 1), float(round(p_val))}
                 )
             except ValueError:
                 continue
 
-        for token in re.findall(r"\d+(?:[.,]\d+)*", combined):
+        for token in re.findall(r"[+-]?\d+(?:[.,]\d+)*", combined):
             val = self._parse_ptbr_or_iso_number(token)
             if val is None:
                 return False
@@ -208,8 +208,12 @@ class LLMExecutiveTextAdapter(ExecutiveTextGeneratorPort):
                 return False
 
         fire_level = str(payload.get("fire_risk_level", "")).lower()
+        lowered = combined.lower()
         if fire_level and fire_level not in resumo.lower():
             return False
+        for other_level in ("baixo", "moderado", "alto", "crítico"):
+            if other_level != fire_level and f"risco {other_level}" in lowered:
+                return False
 
         forbidden_claims = (
             "ilegal",
@@ -220,7 +224,6 @@ class LLMExecutiveTextAdapter(ExecutiveTextGeneratorPort):
             "judicial",
             "autuação",
         )
-        lowered = combined.lower()
         if any(term in lowered for term in forbidden_claims):
             return False
 
@@ -231,10 +234,20 @@ class LLMExecutiveTextAdapter(ExecutiveTextGeneratorPort):
             if not any(neg in areas_lower for neg in ("nenhum", "sem ", "0 ")):
                 return False
         else:
-            if any(
-                contra in areas_lower
-                for contra in ("nenhum talhão", "nenhum alerta", "sem talhões", "sem alertas")
-            ):
+            contradictions = (
+                "nenhum talhão",
+                "nenhum alerta",
+                "sem talhões",
+                "sem alertas",
+                "não há talhão",
+                "não há talhões",
+                "não existem talhões",
+                "0 talhão",
+                "0 talhões",
+                "0 alerta",
+                "0 alertas",
+            )
+            if any(contra in lowered for contra in contradictions):
                 return False
             if not any(kw in areas_lower for kw in ("talhão", "talhões", "alerta")):
                 return False
