@@ -146,7 +146,7 @@ def get_property_dashboard(
         p.area_ha for p in plots if p.id in active_loss_plot_ids
     )
 
-    if last_valid_at is None:
+    if not all_metrics:
         fire_risk_level = "Indisponível"
         fire_risk_score: float | None = None
         biomass_variation_pct: float | None = None
