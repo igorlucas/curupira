@@ -46,6 +46,11 @@ export function UserManualModal({ onClose }: UserManualModalProps) {
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
         onClose();
+        return;
+      }
+      if (event.key === "Tab") {
+        event.preventDefault();
+        closeButtonRef.current?.focus();
       }
     }
 
