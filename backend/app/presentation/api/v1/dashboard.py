@@ -1,8 +1,8 @@
 from datetime import UTC, datetime
 from typing import Annotated
-from uuid import UUID
+from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from geoalchemy2.shape import to_shape
 from pydantic import BaseModel
 from shapely.geometry import mapping
@@ -29,7 +29,13 @@ from app.infrastructure.database.models import (
     PlotMetricModel,
     PlotModel,
     PropertyModel,
+    ReportPdfModel,
     SatelliteObservationModel,
+)
+from app.infrastructure.pdf.weasyprint_pdf_adapter import (
+    ExecutivePdfAlertRow,
+    ExecutivePdfReportData,
+    WeasyPrintPDFAdapter,
 )
 from app.presentation.api.v1.alerts import AlertItem
 from app.presentation.api.v1.dependencies import get_current_user_id, get_db_session
@@ -404,4 +410,102 @@ def get_property_executive_summary(
         areas_criticas=sections.areas_criticas,
         recomendacoes=sections.recomendacoes,
         generated_by=sections.generated_by,
+    )
+
+
+@router.post("/properties/{property_id}/reports/pdf")
+def export_property_pdf_report(
+    property_id: UUID,
+    user_id: Annotated[UUID, Depends(get_current_user_id)],
+    db: Annotated[Session, Depends(get_db_session)],
+) -> Response:
+    dashboard = get_property_dashboard(property_id=property_id, user_id=user_id, db=db)
+    settings = get_settings()
+    generator = LLMExecutiveTextAdapter(
+        api_key=settings.llm_api_key,
+        api_url=settings.llm_api_url,
+        model=settings.llm_model,
+        timeout_seconds=settings.llm_timeout_seconds,
+    )
+    active_alerts = [a for a in dashboard.alerts if a.status != "Resolvido"]
+    sections = generator.generate(
+        ExecutiveReportInput(
+            property_name=dashboard.property_name,
+            monitored_area_ha=dashboard.monitored_area_ha,
+            fire_risk_level=dashboard.fire_risk_level,
+            fire_risk_score=dashboard.fire_risk_score,
+            critical_plots_count=dashboard.critical_plots_count,
+            vigor_loss_area_ha=dashboard.vigor_loss_area_ha,
+            biomass_variation_pct=dashboard.biomass_variation_pct,
+            last_valid_observation_at=dashboard.last_valid_observation_at,
+            is_stale=dashboard.is_stale,
+            monthly_evolution=tuple(
+                ExecutiveMonthlyPoint(
+                    month=pt.month,
+                    ndvi_mean=pt.ndvi_mean,
+                    delta_pct=pt.delta_pct,
+                )
+                for pt in dashboard.monthly_evolution
+            ),
+            alerts=tuple(
+                ExecutiveAlertSummary(
+                    severity=a.severity,
+                    status=a.status,
+                    drop_pct=a.drop_pct,
+                    days_window=a.days_window,
+                    message=a.message,
+                )
+                for a in active_alerts
+            ),
+        )
+    )
+    now = datetime.now(UTC)
+    safe_name = "".join(
+        ch if ch.isalnum() or ch in ("-", "_") else "_" for ch in dashboard.property_name
+    ).strip("_") or "propriedade"
+    filename = f"relatorio-curupira-{safe_name}-{now.strftime('%Y%m%d')}.pdf"
+
+    pdf_bytes = WeasyPrintPDFAdapter().generate_pdf(
+        ExecutivePdfReportData(
+            property_name=dashboard.property_name,
+            monitored_area_ha=dashboard.monitored_area_ha,
+            fire_risk_level=dashboard.fire_risk_level,
+            fire_risk_score=dashboard.fire_risk_score,
+            critical_plots_count=dashboard.critical_plots_count,
+            vigor_loss_area_ha=dashboard.vigor_loss_area_ha,
+            biomass_variation_pct=dashboard.biomass_variation_pct,
+            last_valid_observation_at=dashboard.last_valid_observation_at,
+            is_stale=dashboard.is_stale,
+            sections=sections,
+            alerts=tuple(
+                ExecutivePdfAlertRow(
+                    severity=a.severity,
+                    status=a.status,
+                    drop_pct=a.drop_pct,
+                    days_window=a.days_window,
+                    message=a.message,
+                )
+                for a in active_alerts
+            ),
+            generated_at=now,
+        )
+    )
+
+    db.add(
+        ReportPdfModel(
+            id=uuid4(),
+            property_id=dashboard.property_id,
+            user_id=user_id,
+            filename=filename,
+            generated_by=sections.generated_by,
+            last_valid_observation_at=dashboard.last_valid_observation_at,
+            created_at=now,
+        )
+    )
+    db.commit()
+
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )

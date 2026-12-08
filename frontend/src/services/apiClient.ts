@@ -170,6 +170,31 @@ export function fetchPropertyExecutiveSummary(
   return requestJson(`/api/v1/properties/${propertyId}/executive-summary`, {}, token);
 }
 
+export async function downloadPropertyPdfReport(
+  token: string,
+  propertyId: string,
+): Promise<void> {
+  const response = await fetch(`${API_BASE_URL}/api/v1/properties/${propertyId}/reports/pdf`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!response.ok) {
+    throw new ApiError("Falha ao gerar relatório PDF.", response.status);
+  }
+  const blob = await response.blob();
+  const disposition = response.headers.get("Content-Disposition") ?? "";
+  const match = disposition.match(/filename="([^"]+)"/);
+  const filename = match?.[1] ?? "relatorio-curupira.pdf";
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
 export function createDrawnPlot(
   token: string,
   propertyId: string,
