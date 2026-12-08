@@ -30,7 +30,7 @@ const MANUAL_SECTIONS: { title: string; body: string }[] = [
     body: "A Síntese Executiva apresenta Resumo Executivo, Áreas Críticas e Recomendações ancorados nos números reais da propriedade. Clique em Gerar Relatório PDF para baixar o documento completo pronto para compartilhamento.",
   },
   {
-    title: "7. Privacidade (LGPD)",
+    title: "7. Privacidade",
     body: "Cada usuário acessa apenas suas próprias propriedades. Pelo menu de conta, é possível exportar todos os seus dados ou solicitar a exclusão completa da conta.",
   },
 ];
