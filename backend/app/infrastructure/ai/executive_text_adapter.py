@@ -58,13 +58,20 @@ class DeterministicExecutiveTextGenerator(ExecutiveTextGeneratorPort):
         stale_note = (
             " (defasagem superior a 20 dias por nuvens ou sem coleta)" if data.is_stale else ""
         )
-        resumo = (
-            f"A propriedade monitorada possui {data.monitored_area_ha:,.2f} ha "
-            f"monitorados, com {obs_info}{stale_note}. "
-            f"O risco de incêndio atual é {data.fire_risk_level} "
-            f"(score {data.fire_risk_score:.1f}/100) e a variação mensal estimada de "
-            f"biomassa é de {data.biomass_variation_pct:+.1f}%."
-        )
+        if not data.last_valid_observation_at:
+            resumo = (
+                f"A propriedade monitorada possui {data.monitored_area_ha:,.2f} ha "
+                f"cadastrados, {obs_info}{stale_note}. Os indicadores de risco de incêndio, "
+                "talhões críticos e biomassa aguardam a primeira coleta válida."
+            )
+        else:
+            resumo = (
+                f"A propriedade monitorada possui {data.monitored_area_ha:,.2f} ha "
+                f"monitorados, com {obs_info}{stale_note}. "
+                f"O risco de incêndio atual é {data.fire_risk_level} "
+                f"(score {data.fire_risk_score:.1f}/100) e a variação mensal estimada de "
+                f"biomassa é de {data.biomass_variation_pct:+.1f}%."
+            )
 
         if data.critical_plots_count == 0 and not data.alerts:
             areas_criticas = (
@@ -300,7 +307,7 @@ class LLMExecutiveTextAdapter(ExecutiveTextGeneratorPort):
         return True
 
     def generate(self, data: ExecutiveReportInput) -> ExecutiveReportSections:
-        if not self._api_key:
+        if not self._api_key or not data.last_valid_observation_at:
             return self._fallback.generate(data)
 
         payload = build_grounded_payload(data)

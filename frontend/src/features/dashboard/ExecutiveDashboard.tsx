@@ -67,13 +67,20 @@ export function ExecutiveDashboard({
           await processPropertyAlerts(token, targetPropertyId);
           if (requestSeqRef.current !== seq || propertyIdRef.current !== targetPropertyId) return;
         }
-        const [res, summaryRes] = await Promise.all([
-          fetchPropertyDashboard(token, targetPropertyId),
-          fetchPropertyExecutiveSummary(token, targetPropertyId),
-        ]);
+        const res = await fetchPropertyDashboard(token, targetPropertyId);
         if (requestSeqRef.current !== seq || propertyIdRef.current !== targetPropertyId) return;
         setData(res);
-        setSummary(summaryRes);
+        void fetchPropertyExecutiveSummary(token, targetPropertyId)
+          .then((summaryRes) => {
+            if (requestSeqRef.current === seq && propertyIdRef.current === targetPropertyId) {
+              setSummary(summaryRes);
+            }
+          })
+          .catch(() => {
+            if (requestSeqRef.current === seq && propertyIdRef.current === targetPropertyId) {
+              setSummary(null);
+            }
+          });
       } catch (err: unknown) {
         if (requestSeqRef.current !== seq || propertyIdRef.current !== targetPropertyId) return;
         if (err instanceof ApiError && err.status === 401) {
