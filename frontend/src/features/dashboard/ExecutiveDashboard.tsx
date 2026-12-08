@@ -121,14 +121,22 @@ export function ExecutiveDashboard({
           <h2 className="text-xl font-bold text-white">
             Dashboard Executivo {data ? `— ${data.property_name}` : ""}
           </h2>
-          <p className="text-xs text-slate-400">
-            {data?.last_valid_observation_at
-              ? `Última leitura limpa: ${new Date(data.last_valid_observation_at).toLocaleDateString("pt-BR")}`
-              : "Nenhuma leitura Sentinel-2 limpa registrada ainda."}
-            {data?.last_observation_at &&
-              ` • Última passagem do satélite: ${new Date(data.last_observation_at).toLocaleDateString("pt-BR")}`}
-            {data?.is_stale && " • Defasagem > 20 dias (nuvens ou sem coleta)"}
-          </p>
+          <div className="mt-1 space-y-0.5 text-xs text-slate-400">
+            <p>
+              {data?.last_valid_observation_at
+                ? `Última leitura limpa: ${new Date(data.last_valid_observation_at).toLocaleDateString("pt-BR")}`
+                : "Nenhuma leitura Sentinel-2 limpa registrada ainda."}
+            </p>
+            {data?.last_observation_at && (
+              <p>
+                Última passagem do satélite:{" "}
+                {new Date(data.last_observation_at).toLocaleDateString("pt-BR")}
+              </p>
+            )}
+            {data?.is_stale && (
+              <p className="text-amber-400/90">Defasagem &gt; 20 dias (nuvens ou sem coleta)</p>
+            )}
+          </div>
         </div>
         <button
           type="button"
