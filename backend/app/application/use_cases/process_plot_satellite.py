@@ -29,8 +29,12 @@ def process_plot_observation(
     """Processa cenas Sentinel-2 de um talhão e persiste observações e métricas válidas."""
     today = datetime.now(UTC).date()
     effective_end = end_date or today
+
+    # Serializa processamento concorrente do mesmo talhão na transação
+    db.execute(select(PlotModel.id).where(PlotModel.id == plot_id).with_for_update()).first()
+
     if start_date is not None:
-        effective_start = start_date
+        windows = [(start_date, effective_end)]
     else:
         has_valid_obs = (
             db.execute(
@@ -41,25 +45,27 @@ def process_plot_observation(
             ).first()
             is not None
         )
-        lookback_days = 30 if has_valid_obs else 90
-        effective_start = effective_end - timedelta(days=lookback_days)
+        windows = [(effective_end - timedelta(days=30), effective_end)]
+        if not has_valid_obs:
+            windows.append((effective_end - timedelta(days=90), effective_end - timedelta(days=31)))
 
-    # Serializa processamento concorrente do mesmo talhão na transação
-    db.execute(select(PlotModel.id).where(PlotModel.id == plot_id).with_for_update()).first()
-
-    scenes = catalog.search_scenes(
-        geometry_geojson=geometry_geojson,
-        start_date=effective_start,
-        end_date=effective_end,
-    )
     processed = 0
     valid_found = 0
     checked = 0
     now = datetime.now(UTC)
 
-    for scene in sorted(scenes, key=lambda item: item.captured_at, reverse=True):
-        if checked >= 5 or valid_found >= 2:
+    for win_start, win_end in windows:
+        if valid_found > 0 or checked >= 5:
             break
+        scenes = catalog.search_scenes(
+            geometry_geojson=geometry_geojson,
+            start_date=win_start,
+            end_date=win_end,
+            max_cloud_cover=60.0,
+        )
+        for scene in sorted(scenes, key=lambda item: item.captured_at, reverse=True):
+            if checked >= 5 or valid_found >= 2:
+                break
         already_exists = (
             db.execute(
                 select(SatelliteObservationModel.id).where(

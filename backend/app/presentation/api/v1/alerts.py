@@ -1,3 +1,4 @@
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from typing import Annotated, Literal
 from uuid import UUID
@@ -66,16 +67,25 @@ def process_property_alerts(
         .all()
     )
     catalog = CopernicusSTACAdapter()
+    bind = db.get_bind()
+    plot_jobs = [(p.id, dict(mapping(to_shape(p.polygon_geom)))) for p in plots]
+
+    def _run_plot(job: tuple[UUID, dict]) -> int:
+        plot_id, geom_geojson = job
+        with Session(bind) as plot_db:
+            count = process_plot_observation(
+                db=plot_db,
+                catalog=catalog,
+                plot_id=plot_id,
+                geometry_geojson=geom_geojson,
+            )
+            plot_db.commit()
+            return count
+
     total_processed = 0
-    for plot in plots:
-        geom_geojson = dict(mapping(to_shape(plot.polygon_geom)))
-        total_processed += process_plot_observation(
-            db=db,
-            catalog=catalog,
-            plot_id=plot.id,
-            geometry_geojson=geom_geojson,
-        )
-        db.commit()
+    if plot_jobs:
+        with ThreadPoolExecutor(max_workers=min(4, len(plot_jobs))) as executor:
+            total_processed = sum(executor.map(_run_plot, plot_jobs))
     return ProcessAlertsResponse(processed_scenes=total_processed)
 
 
