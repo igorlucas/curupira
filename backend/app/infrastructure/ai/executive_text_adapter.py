@@ -59,7 +59,7 @@ class DeterministicExecutiveTextGenerator(ExecutiveTextGeneratorPort):
             " (defasagem superior a 20 dias por nuvens ou sem coleta)" if data.is_stale else ""
         )
         resumo = (
-            f"A propriedade {data.property_name} possui {data.monitored_area_ha:,.2f} ha "
+            f"A propriedade monitorada possui {data.monitored_area_ha:,.2f} ha "
             f"monitorados, com {obs_info}{stale_note}. "
             f"O risco de incêndio atual é {data.fire_risk_level} "
             f"(score {data.fire_risk_score:.1f}/100) e a variação mensal estimada de "
@@ -73,8 +73,7 @@ class DeterministicExecutiveTextGenerator(ExecutiveTextGeneratorPort):
             )
         else:
             alerts_text = "; ".join(
-                f"[{a.severity} - {a.status}] {a.message} "
-                f"(queda de {a.drop_pct:.1f}% em {a.days_window}d)"
+                f"[{a.severity} - {a.status}] queda de {a.drop_pct:.1f}% em {a.days_window}d"
                 for a in data.alerts[:5]
             )
             areas_criticas = (
@@ -252,6 +251,26 @@ class LLMExecutiveTextAdapter(ExecutiveTextGeneratorPort):
             for term in ("queda de biomassa", "redução de biomassa", "perda de biomassa")
         ):
             return False
+
+        monthly = payload.get("monthly_evolution") or []
+        if isinstance(monthly, list) and monthly:
+            last_delta = monthly[-1].get("delta_pct")
+            if isinstance(last_delta, (int, float)):
+                if last_delta < 0 and any(
+                    term in lowered
+                    for term in (
+                        "crescimento mensal",
+                        "alta mensal",
+                        "alta no ndvi",
+                        "aumento mensal",
+                    )
+                ):
+                    return False
+                if last_delta > 0 and any(
+                    term in lowered
+                    for term in ("queda mensal", "redução mensal", "queda no ndvi")
+                ):
+                    return False
 
         critical_count = int(payload.get("critical_plots_count", 0) or 0)
         has_alerts = bool(payload.get("alerts"))
