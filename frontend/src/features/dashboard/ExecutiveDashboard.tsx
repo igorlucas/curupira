@@ -1,4 +1,5 @@
 import {
+  ArrowDownTrayIcon,
   ArrowPathIcon,
   ArrowTrendingUpIcon,
   ChartBarIcon,
@@ -9,6 +10,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ApiError,
+  downloadPropertyPdfReport,
   fetchPropertyDashboard,
   fetchPropertyExecutiveSummary,
   processPropertyAlerts,
@@ -44,6 +46,7 @@ export function ExecutiveDashboard({
   const [data, setData] = useState<PropertyDashboardResponse | null>(null);
   const [summary, setSummary] = useState<ExecutiveSummaryResponse | null>(null);
   const [loading, setLoading] = useState(false);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [updatingAlertId, setUpdatingAlertId] = useState<string | null>(null);
   const requestSeqRef = useRef(0);
@@ -125,6 +128,23 @@ export function ExecutiveDashboard({
     }
   }
 
+  async function handleDownloadPdf() {
+    if (!propertyId) return;
+    setDownloadingPdf(true);
+    setError(null);
+    try {
+      await downloadPropertyPdfReport(token, propertyId);
+    } catch (err: unknown) {
+      if (err instanceof ApiError && err.status === 401) {
+        onUnauthorized();
+        return;
+      }
+      setError(err instanceof Error ? err.message : "Erro ao gerar relatório PDF.");
+    } finally {
+      setDownloadingPdf(false);
+    }
+  }
+
   if (!propertyId) {
     return (
       <section className="flex-1 rounded-2xl border border-slate-800 bg-slate-900/90 p-6 flex items-center justify-center text-sm text-slate-400">
@@ -157,24 +177,40 @@ export function ExecutiveDashboard({
             )}
           </div>
         </div>
-        <button
-          type="button"
-          onClick={() => void loadDashboard(true)}
-          disabled={loading}
-          title="Sincronizar satélite e atualizar indicadores"
-          aria-label="Atualizar indicadores"
-          className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs transition-colors ${
-            loading
-              ? "border-emerald-500/50 bg-emerald-500/10 text-emerald-300 cursor-wait"
-              : "border-slate-700 text-slate-200 hover:border-emerald-500 cursor-pointer"
-          }`}
-        >
-          <ArrowPathIcon
-            className={`h-4 w-4 ${loading ? "animate-spin" : ""}`}
-            aria-hidden="true"
-          />
-          {loading ? "Atualizando..." : "Atualizar"}
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => void handleDownloadPdf()}
+            disabled={downloadingPdf || loading}
+            title="Gerar e baixar Relatório Executivo em PDF"
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs transition-colors ${
+              downloadingPdf
+                ? "border-sky-500/50 bg-sky-500/10 text-sky-300 cursor-wait"
+                : "border-slate-700 text-slate-200 hover:border-sky-500 cursor-pointer"
+            }`}
+          >
+            <ArrowDownTrayIcon className="h-4 w-4" aria-hidden="true" />
+            {downloadingPdf ? "Gerando PDF..." : "Gerar Relatório PDF"}
+          </button>
+          <button
+            type="button"
+            onClick={() => void loadDashboard(true)}
+            disabled={loading}
+            title="Sincronizar satélite e atualizar indicadores"
+            aria-label="Atualizar indicadores"
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs transition-colors ${
+              loading
+                ? "border-emerald-500/50 bg-emerald-500/10 text-emerald-300 cursor-wait"
+                : "border-slate-700 text-slate-200 hover:border-emerald-500 cursor-pointer"
+            }`}
+          >
+            <ArrowPathIcon
+              className={`h-4 w-4 ${loading ? "animate-spin" : ""}`}
+              aria-hidden="true"
+            />
+            {loading ? "Atualizando..." : "Atualizar"}
+          </button>
+        </div>
       </div>
 
       {error && (
@@ -391,15 +427,21 @@ export function ExecutiveDashboard({
               <div className="grid gap-3 md:grid-cols-3 text-xs">
                 <div className="space-y-1">
                   <p className="font-semibold text-emerald-300">Resumo Executivo</p>
-                  <p className="text-slate-300 leading-relaxed">{summary.resumo_executivo}</p>
+                  <p className="text-slate-300 leading-relaxed text-justify">
+                    {summary.resumo_executivo}
+                  </p>
                 </div>
                 <div className="space-y-1">
                   <p className="font-semibold text-amber-300">Áreas Críticas</p>
-                  <p className="text-slate-300 leading-relaxed">{summary.areas_criticas}</p>
+                  <p className="text-slate-300 leading-relaxed text-justify">
+                    {summary.areas_criticas}
+                  </p>
                 </div>
                 <div className="space-y-1">
                   <p className="font-semibold text-sky-300">Recomendações</p>
-                  <p className="text-slate-300 leading-relaxed">{summary.recomendacoes}</p>
+                  <p className="text-slate-300 leading-relaxed text-justify">
+                    {summary.recomendacoes}
+                  </p>
                 </div>
               </div>
             </div>
