@@ -161,6 +161,8 @@ class LLMExecutiveTextAdapter(ExecutiveTextGeneratorPort):
         )
         with request.urlopen(req, timeout=self._timeout_seconds) as resp:
             raw = json.loads(resp.read().decode("utf-8"))
+        if not isinstance(raw, dict):
+            raise ValueError("Resposta LLM não é um objeto JSON.")
         choices = raw.get("choices")
         if not isinstance(choices, list) or not choices:
             raise ValueError("Resposta LLM sem choices.")
