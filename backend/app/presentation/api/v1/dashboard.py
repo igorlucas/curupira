@@ -3,8 +3,10 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from geoalchemy2.shape import to_shape
 from pydantic import BaseModel
-from sqlalchemy import case, select
+from shapely.geometry import mapping
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from app.domain.satellite.cloud_mask import is_observation_stale
@@ -20,6 +22,7 @@ from app.infrastructure.database.models import (
     PlotMetricModel,
     PlotModel,
     PropertyModel,
+    SatelliteObservationModel,
 )
 from app.presentation.api.v1.alerts import AlertItem
 from app.presentation.api.v1.dependencies import get_current_user_id, get_db_session
@@ -44,7 +47,9 @@ class PropertyDashboardResponse(BaseModel):
     biomass_variation_pct: float
     biomass_note: str
     last_valid_observation_at: datetime | None
+    last_observation_at: datetime | None = None
     is_stale: bool
+    cloudy_observations_count: int = 0
     monthly_evolution: list[MonthlyEvolutionItem]
     alerts: list[AlertItem]
 
@@ -155,6 +160,24 @@ def get_property_dashboard(
         )
     ]
 
+    cloudy_observations_count = 0
+    last_observation_at: datetime | None = None
+    if plot_ids:
+        cloudy_observations_count = (
+            db.execute(
+                select(func.count(SatelliteObservationModel.id)).where(
+                    SatelliteObservationModel.plot_id.in_(plot_ids),
+                    SatelliteObservationModel.status == "CLOUDY_SKIPPED",
+                )
+            ).scalar()
+            or 0
+        )
+        last_observation_at = db.execute(
+            select(func.max(SatelliteObservationModel.captured_at)).where(
+                SatelliteObservationModel.plot_id.in_(plot_ids)
+            )
+        ).scalar()
+
     return PropertyDashboardResponse(
         property_id=prop.id,
         property_name=prop.name,
@@ -166,7 +189,9 @@ def get_property_dashboard(
         biomass_variation_pct=biomass_result.monthly_variation_pct,
         biomass_note=biomass_result.note,
         last_valid_observation_at=last_valid_at,
+        last_observation_at=last_observation_at,
         is_stale=is_stale,
+        cloudy_observations_count=cloudy_observations_count,
         monthly_evolution=evolution,
         alerts=[
             AlertItem(
@@ -184,3 +209,116 @@ def get_property_dashboard(
             for a in alert_rows
         ],
     )
+
+
+class MapLayerPlotItem(BaseModel):
+    plot_id: UUID
+    name: str
+    area_ha: float
+    geometry: dict
+    latest_ndvi: float | None
+    latest_ndmi: float | None
+    fire_risk_level: str
+    is_critical: bool
+    ndvi_color: str
+    last_valid_observation_at: datetime | None
+
+
+class MapLayersResponse(BaseModel):
+    property_id: UUID
+    plots: list[MapLayerPlotItem]
+
+
+def _ndvi_to_color(ndvi: float | None) -> str:
+    if ndvi is None:
+        return "#64748b"
+    if ndvi < 0.40:
+        return "#ef4444"
+    if ndvi < 0.60:
+        return "#f59e0b"
+    return "#10b981"
+
+
+@router.get("/properties/{property_id}/map-layers", response_model=MapLayersResponse)
+def get_property_map_layers(
+    property_id: UUID,
+    user_id: Annotated[UUID, Depends(get_current_user_id)],
+    db: Annotated[Session, Depends(get_db_session)],
+) -> MapLayersResponse:
+    prop = (
+        db.execute(
+            select(PropertyModel).where(
+                PropertyModel.id == property_id,
+                PropertyModel.user_id == user_id,
+            )
+        )
+        .scalars()
+        .first()
+    )
+    if prop is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Propriedade não encontrada.",
+        )
+
+    plots = (
+        db.execute(select(PlotModel).where(PlotModel.property_id == property_id))
+        .scalars()
+        .all()
+    )
+    plot_ids = [p.id for p in plots]
+    latest_metric_by_plot: dict[UUID, PlotMetricModel] = {}
+    if plot_ids:
+        metrics = (
+            db.execute(
+                select(PlotMetricModel)
+                .where(PlotMetricModel.plot_id.in_(plot_ids))
+                .order_by(PlotMetricModel.captured_at.asc())
+            )
+            .scalars()
+            .all()
+        )
+        for m in metrics:
+            latest_metric_by_plot[m.plot_id] = m
+
+    active_critical_plot_ids = set(
+        db.execute(
+            select(AlertModel.plot_id).where(
+                AlertModel.property_id == property_id,
+                AlertModel.severity == "CRÍTICA",
+                AlertModel.status != "Resolvido",
+            )
+        )
+        .scalars()
+        .all()
+    )
+
+    items: list[MapLayerPlotItem] = []
+    for plot in plots:
+        metric = latest_metric_by_plot.get(plot.id)
+        ndvi = metric.ndvi_mean if metric else None
+        ndmi = metric.ndmi_mean if metric else None
+        fire = MvpFireRiskStrategy().evaluate(
+            FireRiskInput(ndmi_mean=ndmi if ndmi is not None else 0.35)
+        )
+        is_critical = (
+            plot.id in active_critical_plot_ids
+            or (ndvi is not None and ndvi < 0.40)
+            or fire.level in {"Alto", "Crítico"}
+        )
+        items.append(
+            MapLayerPlotItem(
+                plot_id=plot.id,
+                name=plot.name,
+                area_ha=plot.area_ha,
+                geometry=dict(mapping(to_shape(plot.polygon_geom))),
+                latest_ndvi=ndvi,
+                latest_ndmi=ndmi,
+                fire_risk_level=fire.level,
+                is_critical=is_critical,
+                ndvi_color=_ndvi_to_color(ndvi),
+                last_valid_observation_at=metric.captured_at if metric else None,
+            )
+        )
+
+    return MapLayersResponse(property_id=prop.id, plots=items)

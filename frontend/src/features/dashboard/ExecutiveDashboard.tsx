@@ -10,6 +10,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ApiError,
   fetchPropertyDashboard,
+  processPropertyAlerts,
   updateAlertStatus,
 } from "../../services/apiClient";
 import type { AlertItem, PropertyDashboardResponse } from "../../types/api";
@@ -43,34 +44,41 @@ export function ExecutiveDashboard({
   const propertyIdRef = useRef(propertyId);
   propertyIdRef.current = propertyId;
 
-  const loadDashboard = useCallback(async () => {
-    const seq = ++requestSeqRef.current;
-    const targetPropertyId = propertyId;
-    if (!targetPropertyId) {
-      setData(null);
-      setLoading(false);
-      return;
-    }
-    setData((prev) => (prev?.property_id === targetPropertyId ? prev : null));
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await fetchPropertyDashboard(token, targetPropertyId);
-      if (requestSeqRef.current !== seq || propertyIdRef.current !== targetPropertyId) return;
-      setData(res);
-    } catch (err: unknown) {
-      if (requestSeqRef.current !== seq || propertyIdRef.current !== targetPropertyId) return;
-      if (err instanceof ApiError && err.status === 401) {
-        onUnauthorized();
+  const loadDashboard = useCallback(
+    async (syncSatellite = false) => {
+      const seq = ++requestSeqRef.current;
+      const targetPropertyId = propertyId;
+      if (!targetPropertyId) {
+        setData(null);
+        setLoading(false);
         return;
       }
-      setError(err instanceof Error ? err.message : "Erro ao carregar dashboard.");
-    } finally {
-      if (requestSeqRef.current === seq && propertyIdRef.current === targetPropertyId) {
-        setLoading(false);
+      setData((prev) => (prev?.property_id === targetPropertyId ? prev : null));
+      setLoading(true);
+      setError(null);
+      try {
+        if (syncSatellite) {
+          await processPropertyAlerts(token, targetPropertyId);
+          if (requestSeqRef.current !== seq || propertyIdRef.current !== targetPropertyId) return;
+        }
+        const res = await fetchPropertyDashboard(token, targetPropertyId);
+        if (requestSeqRef.current !== seq || propertyIdRef.current !== targetPropertyId) return;
+        setData(res);
+      } catch (err: unknown) {
+        if (requestSeqRef.current !== seq || propertyIdRef.current !== targetPropertyId) return;
+        if (err instanceof ApiError && err.status === 401) {
+          onUnauthorized();
+          return;
+        }
+        setError(err instanceof Error ? err.message : "Erro ao carregar dashboard.");
+      } finally {
+        if (requestSeqRef.current === seq && propertyIdRef.current === targetPropertyId) {
+          setLoading(false);
+        }
       }
-    }
-  }, [propertyId, token, onUnauthorized]);
+    },
+    [propertyId, token, onUnauthorized],
+  );
 
   useEffect(() => {
     void loadDashboard();
@@ -113,26 +121,40 @@ export function ExecutiveDashboard({
           <h2 className="text-xl font-bold text-white">
             Dashboard Executivo {data ? `— ${data.property_name}` : ""}
           </h2>
-          <p className="text-xs text-slate-400">
-            {data?.last_valid_observation_at
-              ? `Última leitura limpa: ${new Date(data.last_valid_observation_at).toLocaleDateString("pt-BR")}`
-              : "Nenhuma leitura Sentinel-2 limpa registrada ainda."}
-            {data?.is_stale && " • Defasagem > 20 dias (nuvens ou sem coleta)"}
-          </p>
+          <div className="mt-1 space-y-0.5 text-xs text-slate-400">
+            <p>
+              {data?.last_valid_observation_at
+                ? `Última leitura limpa: ${new Date(data.last_valid_observation_at).toLocaleDateString("pt-BR")}`
+                : "Nenhuma leitura Sentinel-2 limpa registrada ainda."}
+            </p>
+            {data?.last_observation_at && (
+              <p>
+                Última passagem do satélite:{" "}
+                {new Date(data.last_observation_at).toLocaleDateString("pt-BR")}
+              </p>
+            )}
+            {data?.is_stale && (
+              <p className="text-amber-400/90">Defasagem &gt; 20 dias (nuvens ou sem coleta)</p>
+            )}
+          </div>
         </div>
         <button
           type="button"
-          onClick={() => void loadDashboard()}
+          onClick={() => void loadDashboard(true)}
           disabled={loading}
-          title="Atualizar indicadores"
+          title="Sincronizar satélite e atualizar indicadores"
           aria-label="Atualizar indicadores"
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-200 hover:border-emerald-500 transition-colors cursor-pointer"
+          className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs transition-colors ${
+            loading
+              ? "border-emerald-500/50 bg-emerald-500/10 text-emerald-300 cursor-wait"
+              : "border-slate-700 text-slate-200 hover:border-emerald-500 cursor-pointer"
+          }`}
         >
           <ArrowPathIcon
             className={`h-4 w-4 ${loading ? "animate-spin" : ""}`}
             aria-hidden="true"
           />
-          Atualizar
+          {loading ? "Atualizando..." : "Atualizar"}
         </button>
       </div>
 
@@ -144,6 +166,22 @@ export function ExecutiveDashboard({
 
       {data && (
         <>
+          {!data.last_valid_observation_at && (
+            <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
+              {data.cloudy_observations_count && data.cloudy_observations_count > 0 ? (
+                <>
+                  As últimas {data.cloudy_observations_count} cenas Sentinel-2 encontradas
+                  estavam cobertas por nuvens; aguardando próxima passagem limpa.
+                </>
+              ) : (
+                <>
+                  Ainda não há leituras Sentinel-2 para esta propriedade. Clique em{" "}
+                  <strong>Atualizar</strong> para buscar os dados de satélite.
+                </>
+              )}
+            </div>
+          )}
+
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
             <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-1">
               <p className="flex items-center gap-1.5 text-[11px] font-medium text-slate-400">
@@ -160,13 +198,20 @@ export function ExecutiveDashboard({
                 <FireIcon className="h-4 w-4 text-amber-400" aria-hidden="true" />
                 Risco de Incêndio
               </p>
-              <span
-                className={`inline-block rounded-md border px-2 py-0.5 text-sm font-bold ${
-                  RISK_STYLES[data.fire_risk_level] ?? RISK_STYLES.Baixo
-                }`}
-              >
-                {data.fire_risk_level}
-              </span>
+              {data.last_valid_observation_at ? (
+                <span
+                  className={`inline-block rounded-md border px-2 py-0.5 text-sm font-bold ${
+                    RISK_STYLES[data.fire_risk_level] ?? RISK_STYLES.Baixo
+                  }`}
+                >
+                  {data.fire_risk_level}
+                </span>
+              ) : (
+                <>
+                  <p className="text-xl font-bold text-slate-500">—</p>
+                  <p className="text-[10px] text-slate-500">Aguardando coleta Sentinel-2</p>
+                </>
+              )}
             </div>
 
             <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-1">
@@ -174,7 +219,14 @@ export function ExecutiveDashboard({
                 <ExclamationTriangleIcon className="h-4 w-4 text-rose-400" aria-hidden="true" />
                 Talhões Críticos
               </p>
-              <p className="text-xl font-bold text-white">{data.critical_plots_count}</p>
+              {data.last_valid_observation_at ? (
+                <p className="text-xl font-bold text-white">{data.critical_plots_count}</p>
+              ) : (
+                <>
+                  <p className="text-xl font-bold text-slate-500">—</p>
+                  <p className="text-[10px] text-slate-500">Aguardando coleta Sentinel-2</p>
+                </>
+              )}
             </div>
 
             <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-1">
@@ -182,9 +234,16 @@ export function ExecutiveDashboard({
                 <ChartBarIcon className="h-4 w-4 text-orange-400" aria-hidden="true" />
                 Perda de Vigor
               </p>
-              <p className="text-xl font-bold text-white">
-                {formatArea(data.vigor_loss_area_ha, areaUnit)}
-              </p>
+              {data.last_valid_observation_at ? (
+                <p className="text-xl font-bold text-white">
+                  {formatArea(data.vigor_loss_area_ha, areaUnit)}
+                </p>
+              ) : (
+                <>
+                  <p className="text-xl font-bold text-slate-500">—</p>
+                  <p className="text-[10px] text-slate-500">Aguardando coleta Sentinel-2</p>
+                </>
+              )}
             </div>
 
             <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-1">
@@ -192,11 +251,20 @@ export function ExecutiveDashboard({
                 <ArrowTrendingUpIcon className="h-4 w-4 text-sky-400" aria-hidden="true" />
                 Biomassa (% mês)
               </p>
-              <p className="text-xl font-bold text-white">
-                {data.biomass_variation_pct >= 0 ? "+" : ""}
-                {data.biomass_variation_pct.toFixed(1)}%
-              </p>
-              <p className="text-[10px] text-slate-500">{data.biomass_note}</p>
+              {data.last_valid_observation_at ? (
+                <>
+                  <p className="text-xl font-bold text-white">
+                    {data.biomass_variation_pct >= 0 ? "+" : ""}
+                    {data.biomass_variation_pct.toFixed(1)}%
+                  </p>
+                  <p className="text-[10px] text-slate-500">{data.biomass_note}</p>
+                </>
+              ) : (
+                <>
+                  <p className="text-xl font-bold text-slate-500">—</p>
+                  <p className="text-[10px] text-slate-500">Aguardando coleta Sentinel-2</p>
+                </>
+              )}
             </div>
           </div>
 

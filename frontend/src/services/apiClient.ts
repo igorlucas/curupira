@@ -301,3 +301,23 @@ export function updateAlertStatus(
     token,
   );
 }
+
+
+export function fetchPropertyMapLayers(
+  token: string,
+  propertyId: string,
+): Promise<import("../types/api").MapLayersResponse> {
+  return requestJson(`/api/v1/properties/${propertyId}/map-layers`, {}, token);
+}
+
+
+export function processPropertyAlerts(
+  token: string,
+  propertyId: string,
+): Promise<{ processed_scenes: number }> {
+  return requestJson(
+    `/api/v1/properties/${propertyId}/alerts/process`,
+    { method: "POST" },
+    token,
+  );
+}

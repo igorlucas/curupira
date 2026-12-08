@@ -96,7 +96,28 @@ export interface PropertyDashboardResponse {
   biomass_variation_pct: number;
   biomass_note: string;
   last_valid_observation_at: string | null;
+  last_observation_at?: string | null;
   is_stale: boolean;
+  cloudy_observations_count?: number;
   monthly_evolution: MonthlyEvolutionItem[];
   alerts: AlertItem[];
+}
+
+
+export interface MapLayerPlotItem {
+  plot_id: string;
+  name: string;
+  area_ha: number;
+  geometry: GeoJSON.GeoJsonObject;
+  latest_ndvi: number | null;
+  latest_ndmi: number | null;
+  fire_risk_level: string;
+  is_critical: boolean;
+  ndvi_color: string;
+  last_valid_observation_at: string | null;
+}
+
+export interface MapLayersResponse {
+  property_id: string;
+  plots: MapLayerPlotItem[];
 }
