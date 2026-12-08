@@ -190,10 +190,11 @@ class LLMExecutiveTextAdapter(ExecutiveTextGeneratorPort):
     ) -> bool:
         """Verifica grounding numérico (por valor) e consistência qualitativa básica."""
         combined = f"{resumo} {areas} {recs}"
-        payload_floats: list[float] = []
+        allowed_values: set[float] = set()
         for raw in re.findall(r"[+-]?\d+(?:\.\d+)?", json.dumps(payload, ensure_ascii=False)):
             try:
-                payload_floats.append(abs(float(raw)))
+                p_val = abs(float(raw))
+                allowed_values.update({p_val, round(p_val, 2), round(p_val, 1), float(round(p_val))})
             except ValueError:
                 continue
 
@@ -201,7 +202,7 @@ class LLMExecutiveTextAdapter(ExecutiveTextGeneratorPort):
             val = self._parse_ptbr_or_iso_number(token)
             if val is None:
                 return False
-            if not any(abs(val - p_val) <= max(0.5, 0.01 * p_val) for p_val in payload_floats):
+            if not any(abs(val - allowed) < 1e-6 for allowed in allowed_values):
                 return False
 
         fire_level = str(payload.get("fire_risk_level", "")).lower()
@@ -227,8 +228,14 @@ class LLMExecutiveTextAdapter(ExecutiveTextGeneratorPort):
         if critical_count == 0 and not has_alerts:
             if not any(neg in areas_lower for neg in ("nenhum", "sem ", "0 ")):
                 return False
-        elif not any(kw in areas_lower for kw in ("talhão", "talhões", "alerta")):
-            return False
+        else:
+            if any(
+                contra in areas_lower
+                for contra in ("nenhum talhão", "nenhum alerta", "sem talhões", "sem alertas")
+            ):
+                return False
+            if not any(kw in areas_lower for kw in ("talhão", "talhões", "alerta")):
+                return False
 
         return True
 
@@ -269,6 +276,7 @@ class LLMExecutiveTextAdapter(ExecutiveTextGeneratorPort):
             http.client.HTTPException,
             OSError,
             TimeoutError,
+            RecursionError,
             IndexError,
             KeyError,
             ValueError,
