@@ -202,7 +202,6 @@ class LLMExecutiveTextAdapter(ExecutiveTextGeneratorPort):
                         round(p_val, 2),
                         round(p_val, 1),
                         float(round(p_val)),
-                        float(int(p_val)),
                     }
                 )
             except ValueError:
@@ -220,7 +219,9 @@ class LLMExecutiveTextAdapter(ExecutiveTextGeneratorPort):
         if fire_level and fire_level not in resumo.lower():
             return False
         for other_level in ("baixo", "moderado", "alto", "crítico"):
-            if other_level != fire_level and f"risco {other_level}" in lowered:
+            if other_level != fire_level and re.search(
+                rf"\brisco(?:\s+de\s+incêndio)?\s+{other_level}\b", lowered
+            ):
                 return False
 
         forbidden_claims = (
@@ -244,6 +245,11 @@ class LLMExecutiveTextAdapter(ExecutiveTextGeneratorPort):
         if biomass_var < 0 and any(
             term in lowered
             for term in ("em aumento", "crescimento de biomassa", "alta de biomassa")
+        ):
+            return False
+        if biomass_var > 0 and any(
+            term in lowered
+            for term in ("queda de biomassa", "redução de biomassa", "perda de biomassa")
         ):
             return False
 
