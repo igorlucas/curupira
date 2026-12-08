@@ -217,7 +217,7 @@ export function ExecutiveDashboard({
                 <FireIcon className="h-4 w-4 text-amber-400" aria-hidden="true" />
                 Risco de Incêndio
               </p>
-              {data.last_valid_observation_at ? (
+              {data.last_valid_observation_at && data.biomass_variation_pct !== null ? (
                 <span
                   className={`inline-block rounded-md border px-2 py-0.5 text-sm font-bold ${
                     RISK_STYLES[data.fire_risk_level] ?? RISK_STYLES.Baixo
@@ -238,7 +238,7 @@ export function ExecutiveDashboard({
                 <ExclamationTriangleIcon className="h-4 w-4 text-rose-400" aria-hidden="true" />
                 Talhões Críticos
               </p>
-              {data.last_valid_observation_at ? (
+              {data.last_valid_observation_at && data.biomass_variation_pct !== null ? (
                 <p className="text-xl font-bold text-white">{data.critical_plots_count}</p>
               ) : (
                 <>
@@ -253,7 +253,7 @@ export function ExecutiveDashboard({
                 <ChartBarIcon className="h-4 w-4 text-orange-400" aria-hidden="true" />
                 Perda de Vigor
               </p>
-              {data.last_valid_observation_at ? (
+              {data.last_valid_observation_at && data.biomass_variation_pct !== null ? (
                 <p className="text-xl font-bold text-white">
                   {formatArea(data.vigor_loss_area_ha, areaUnit)}
                 </p>
@@ -270,7 +270,7 @@ export function ExecutiveDashboard({
                 <ArrowTrendingUpIcon className="h-4 w-4 text-sky-400" aria-hidden="true" />
                 Biomassa (% mês)
               </p>
-              {data.last_valid_observation_at ? (
+              {data.last_valid_observation_at && data.biomass_variation_pct !== null ? (
                 <>
                   <p className="text-xl font-bold text-white">
                     {data.biomass_variation_pct >= 0 ? "+" : ""}
