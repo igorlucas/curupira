@@ -242,7 +242,8 @@ class LLMExecutiveTextAdapter(ExecutiveTextGeneratorPort):
 
         biomass_var = float(payload.get("biomass_variation_pct", 0) or 0)
         if biomass_var < 0 and any(
-            term in lowered for term in ("em aumento", "crescimento de biomassa", "alta de biomassa")
+            term in lowered
+            for term in ("em aumento", "crescimento de biomassa", "alta de biomassa")
         ):
             return False
 
