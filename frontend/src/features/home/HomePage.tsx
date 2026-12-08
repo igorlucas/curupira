@@ -31,19 +31,19 @@ const MILESTONES: {
     id: "Marco 2",
     title: "Satélite Sentinel-2",
     description: "Catálogo STAC Copernicus, recorte por talhão e máscara de nuvens.",
-    status: "Próximo",
+    status: "Concluído",
   },
   {
     id: "Marco 3",
     title: "Indicadores & Alertas",
     description: "NDVI/NDMI, risco de incêndio, alertas automáticos e dashboard.",
-    status: "Planejado",
+    status: "Concluído",
   },
   {
     id: "Marco 4",
     title: "Relatórios PDF + IA",
     description: "Resumos executivos auditáveis com grounding e exportação em PDF.",
-    status: "Planejado",
+    status: "Próximo",
   },
   {
     id: "Marco 5",
@@ -139,6 +139,16 @@ export function HomePage({ health, onEnter }: HomePageProps) {
               <p className="text-xs text-slate-400 leading-relaxed">
                 Desenhe talhões manualmente ou importe em lote (GeoJSON, KML e Shapefile) com
                 validação espacial dentro do perímetro.
+              </p>
+            </div>
+            <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5 space-y-2">
+              <h2 className="flex items-center gap-2 text-sm font-semibold text-white">
+                <GlobeAltIcon className="h-4 w-4 text-emerald-400" aria-hidden="true" />
+                Satélite &amp; Dashboard
+              </h2>
+              <p className="text-xs text-slate-400 leading-relaxed">
+                Monitoramento Sentinel-2 com máscara de nuvens, camadas NDVI no mapa, risco de
+                incêndio e alertas automáticos de queda de vigor.
               </p>
             </div>
             <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5 space-y-2">
