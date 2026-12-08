@@ -127,3 +127,11 @@ def test_llm_adapter_falls_back_on_invalid_types_or_ungrounded_numbers() -> None
         adapter, "_call_llm", side_effect=http.client.IncompleteRead(b"partial")
     ):
         assert adapter.generate(_sample_input()).generated_by == "fallback"
+
+    legal_hallucination = {
+        "resumo_executivo": "Área de 134.223,84 ha com risco Moderado.",
+        "areas_criticas": "Desmatamento ilegal foi identificado.",
+        "recomendacoes": "Contratar uma equipe jurídica.",
+    }
+    with patch.object(adapter, "_call_llm", return_value=legal_hallucination):
+        assert adapter.generate(_sample_input()).generated_by == "fallback"

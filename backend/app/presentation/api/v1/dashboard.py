@@ -9,6 +9,11 @@ from shapely.geometry import mapping
 from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
+from app.application.ports.executive_text_port import (
+    ExecutiveAlertSummary,
+    ExecutiveMonthlyPoint,
+    ExecutiveReportInput,
+)
 from app.domain.satellite.cloud_mask import is_observation_stale
 from app.domain.satellite.indices import compute_monthly_evolution
 from app.domain.satellite.strategies import (
@@ -17,6 +22,8 @@ from app.domain.satellite.strategies import (
     MvpFireRiskStrategy,
     PlotBiomassSample,
 )
+from app.infrastructure.ai.executive_text_adapter import LLMExecutiveTextAdapter
+from app.infrastructure.config.settings import get_settings
 from app.infrastructure.database.models import (
     AlertModel,
     PlotMetricModel,
@@ -322,3 +329,68 @@ def get_property_map_layers(
         )
 
     return MapLayersResponse(property_id=prop.id, plots=items)
+
+
+class ExecutiveSummaryResponse(BaseModel):
+    property_id: UUID
+    resumo_executivo: str
+    areas_criticas: str
+    recomendacoes: str
+    generated_by: str
+
+
+@router.get(
+    "/properties/{property_id}/executive-summary",
+    response_model=ExecutiveSummaryResponse,
+)
+def get_property_executive_summary(
+    property_id: UUID,
+    user_id: Annotated[UUID, Depends(get_current_user_id)],
+    db: Annotated[Session, Depends(get_db_session)],
+) -> ExecutiveSummaryResponse:
+    dashboard = get_property_dashboard(property_id=property_id, user_id=user_id, db=db)
+    settings = get_settings()
+    generator = LLMExecutiveTextAdapter(
+        api_key=settings.llm_api_key,
+        api_url=settings.llm_api_url,
+        model=settings.llm_model,
+        timeout_seconds=settings.llm_timeout_seconds,
+    )
+    sections = generator.generate(
+        ExecutiveReportInput(
+            property_name=dashboard.property_name,
+            monitored_area_ha=dashboard.monitored_area_ha,
+            fire_risk_level=dashboard.fire_risk_level,
+            fire_risk_score=dashboard.fire_risk_score,
+            critical_plots_count=dashboard.critical_plots_count,
+            vigor_loss_area_ha=dashboard.vigor_loss_area_ha,
+            biomass_variation_pct=dashboard.biomass_variation_pct,
+            last_valid_observation_at=dashboard.last_valid_observation_at,
+            is_stale=dashboard.is_stale,
+            monthly_evolution=tuple(
+                ExecutiveMonthlyPoint(
+                    month=pt.month,
+                    ndvi_mean=pt.ndvi_mean,
+                    delta_pct=pt.delta_pct,
+                )
+                for pt in dashboard.monthly_evolution
+            ),
+            alerts=tuple(
+                ExecutiveAlertSummary(
+                    severity=a.severity,
+                    status=a.status,
+                    drop_pct=a.drop_pct,
+                    days_window=a.days_window,
+                    message=a.message,
+                )
+                for a in dashboard.alerts
+            ),
+        )
+    )
+    return ExecutiveSummaryResponse(
+        property_id=dashboard.property_id,
+        resumo_executivo=sections.resumo_executivo,
+        areas_criticas=sections.areas_criticas,
+        recomendacoes=sections.recomendacoes,
+        generated_by=sections.generated_by,
+    )

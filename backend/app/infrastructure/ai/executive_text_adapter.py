@@ -203,6 +203,19 @@ class LLMExecutiveTextAdapter(ExecutiveTextGeneratorPort):
         if fire_level and fire_level not in resumo.lower():
             return False
 
+        forbidden_claims = (
+            "ilegal",
+            "crime",
+            "multa",
+            "embargo",
+            "jurídic",
+            "judicial",
+            "autuação",
+        )
+        lowered = combined.lower()
+        if any(term in lowered for term in forbidden_claims):
+            return False
+
         return True
 
     def generate(self, data: ExecutiveReportInput) -> ExecutiveReportSections:
