@@ -1,5 +1,6 @@
 import {
   ArrowRightIcon,
+  ExclamationTriangleIcon,
   GlobeAltIcon,
   MapPinIcon,
   ShieldCheckIcon,
@@ -11,66 +12,6 @@ interface HomePageProps {
   health: HealthResponse | null;
   onEnter: () => void;
 }
-
-type MilestoneStatus = "Em andamento" | "Concluído" | "Próximo" | "Planejado";
-
-const MILESTONES: {
-  id: string;
-  title: string;
-  description: string;
-  status: MilestoneStatus;
-}[] = [
-  {
-    id: "Marco 1",
-    title: "Base & Cadastro Geoespacial",
-    description:
-      "Conta/privacidade, propriedades com perímetro, desenho e importação de talhões.",
-    status: "Concluído",
-  },
-  {
-    id: "Marco 2",
-    title: "Satélite Sentinel-2",
-    description: "Catálogo STAC Copernicus, recorte por talhão e máscara de nuvens.",
-    status: "Concluído",
-  },
-  {
-    id: "Marco 3",
-    title: "Indicadores & Alertas",
-    description: "NDVI/NDMI, risco de incêndio, alertas automáticos e dashboard.",
-    status: "Concluído",
-  },
-  {
-    id: "Marco 4",
-    title: "Relatórios PDF + IA",
-    description: "Resumos executivos auditáveis com grounding e exportação em PDF.",
-    status: "Concluído",
-  },
-  {
-    id: "Marco 5",
-    title: "Piloto & Hardening",
-    description: "Validação em área real de silvicultura, segurança e deploy em produção.",
-    status: "Concluído",
-  },
-];
-
-const STATUS_STYLES: Record<MilestoneStatus, { card: string; text: string }> = {
-  "Em andamento": {
-    card: "border-amber-500/40 bg-amber-500/10",
-    text: "text-amber-300",
-  },
-  Concluído: {
-    card: "border-emerald-500/40 bg-emerald-500/10",
-    text: "text-emerald-300",
-  },
-  Próximo: {
-    card: "border-slate-800 bg-slate-900/50",
-    text: "text-sky-300",
-  },
-  Planejado: {
-    card: "border-slate-800 bg-slate-900/50",
-    text: "text-slate-400",
-  },
-};
 
 export function HomePage({ health, onEnter }: HomePageProps) {
   return (
@@ -163,6 +104,16 @@ export function HomePage({ health, onEnter }: HomePageProps) {
             </div>
             <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5 space-y-2">
               <h2 className="flex items-center gap-2 text-sm font-semibold text-white">
+                <ExclamationTriangleIcon className="h-4 w-4 text-emerald-400" aria-hidden="true" />
+                Alertas &amp; Inspeção Priorizada
+              </h2>
+              <p className="text-xs text-slate-400 leading-relaxed">
+                Detecção automática de queda de vigor e perda de biomassa por talhão, com fila de
+                inspeção em campo e atualização de status.
+              </p>
+            </div>
+            <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5 space-y-2">
+              <h2 className="flex items-center gap-2 text-sm font-semibold text-white">
                 <ShieldCheckIcon className="h-4 w-4 text-emerald-400" aria-hidden="true" />
                 Privacidade
               </h2>
@@ -170,34 +121,6 @@ export function HomePage({ health, onEnter }: HomePageProps) {
                 Isolamento estrito por usuário autenticado, exportação dos dados do titular e
                 exclusão completa da conta.
               </p>
-            </div>
-          </section>
-
-          <section className="space-y-4">
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-300">
-              Roadmap por Marcos
-            </h2>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-              {MILESTONES.map((milestone) => {
-                const style = STATUS_STYLES[milestone.status];
-                return (
-                  <div
-                    key={milestone.id}
-                    className={`rounded-xl border p-4 space-y-1.5 ${style.card}`}
-                  >
-                    <div
-                      className={`flex items-center justify-between text-[11px] font-semibold ${style.text}`}
-                    >
-                      <span>{milestone.id}</span>
-                      <span>{milestone.status}</span>
-                    </div>
-                    <p className="text-xs font-medium text-white">{milestone.title}</p>
-                    <p className="text-[11px] text-slate-300 leading-relaxed">
-                      {milestone.description}
-                    </p>
-                  </div>
-                );
-              })}
             </div>
           </section>
         </div>
