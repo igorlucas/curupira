@@ -52,10 +52,32 @@ Suba toda a stack (PostgreSQL/PostGIS, Backend e Frontend):
 docker compose up -d --build
 ```
 
+Na primeira inicialização e após alterações no esquema do banco, aplique as migrations:
+
+```bash
+docker compose exec backend alembic upgrade head
+```
+
 Serviços disponíveis:
 - **Frontend:** `http://localhost:3001` (configurável via `FRONTEND_PORT`)
 - **Backend (API / Docs):** `http://localhost:8000` (`http://localhost:8000/docs`)
 - **PostgreSQL + PostGIS:** `localhost:5432`
+
+Para criar o primeiro administrador em desenvolvimento, configure no `.env` local (não versionado):
+
+```bash
+BOOTSTRAP_ADMIN_EMAIL=seu-email@exemplo.com
+BOOTSTRAP_ADMIN_PASSWORD=uma-senha-local
+BOOTSTRAP_ADMIN_NAME=Administrador Curupira
+```
+
+Com a stack em execução, rode o seed explicitamente:
+
+```bash
+docker compose run --rm admin-seed
+```
+
+O comando cria a conta com senha armazenada em Argon2; se o e-mail já existir, apenas promove a conta e preserva a senha. Ele só funciona com `APP_ENV=development` e não roda automaticamente ao iniciar a API. Não use credenciais de desenvolvimento em ambientes compartilhados ou de produção.
 
 Para encerrar os containers:
 
@@ -75,6 +97,8 @@ docker compose up -d postgres
 
 #### Backend
 
+Use Python 3.12, a mesma versão usada pela CI e pela imagem Docker.
+
 ```bash
 cd backend
 python -m venv .venv
@@ -90,7 +114,7 @@ uvicorn app.main:app --reload --port 8000
 
 ```bash
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
 
