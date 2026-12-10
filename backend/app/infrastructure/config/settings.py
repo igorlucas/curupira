@@ -14,6 +14,9 @@ class Settings(BaseSettings):
     jwt_secret_key: str = "change-me-in-production-dev-only"
     jwt_algorithm: str = "HS256"
     jwt_expire_minutes: int = 60
+    bootstrap_admin_email: str | None = None
+    bootstrap_admin_password: str | None = None
+    bootstrap_admin_name: str = "Administrador Curupira"
 
     model_config = SettingsConfigDict(
         env_file=(".env", "../.env"),
