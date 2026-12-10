@@ -110,6 +110,19 @@ alembic upgrade head
 uvicorn app.main:app --reload --port 8000
 ```
 
+As migrations devem ser aplicadas antes de iniciar a API. Para criar o primeiro administrador
+nesse fluxo local, configure `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD` e,
+opcionalmente, `BOOTSTRAP_ADMIN_NAME` no `.env` da raiz do projeto e execute explicitamente,
+a partir de `backend/`:
+
+```bash
+python -m app.cli seed-admin
+```
+
+O comando só é permitido com `APP_ENV=development`; ele não é executado ao iniciar a API.
+Uma nova execução não altera uma conta que já seja administradora e, se o e-mail pertencer
+a um usuário existente, promove a conta sem substituir a senha.
+
 #### Frontend
 
 ```bash

@@ -1,8 +1,9 @@
 from unittest.mock import Mock
 
+import pytest
 from argon2 import PasswordHasher
 
-from app.cli import _seed_admin_account
+from app.cli import _seed_admin_account, seed_admin
 
 
 def test_seed_admin_creates_admin_with_hashed_password_and_consent() -> None:
@@ -60,3 +61,10 @@ def test_seed_admin_does_not_change_existing_admin() -> None:
     assert existing_user.password_hash == "existing-hash"
     session.add.assert_not_called()
     session.commit.assert_not_called()
+
+
+def test_seed_admin_is_restricted_to_development(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("app.cli.get_settings", lambda: Mock(app_env="production"))
+
+    with pytest.raises(SystemExit, match="só pode ser executado com APP_ENV=development"):
+        seed_admin()
