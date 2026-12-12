@@ -69,3 +69,69 @@
        reverse_proxy localhost:8000
    }
    ```
+
+### Deploy com Coolify
+
+O repositório inclui `docker-compose.production.yml`, uma configuração que não
+publica PostgreSQL e faz a API aguardar a conclusão das migrações Alembic.
+
+1. Criar uma aplicação Docker Compose no Coolify apontando para o repositório.
+2. Selecionar `docker-compose.production.yml` como arquivo de Compose.
+3. Copiar `.env.coolify.example` para as variáveis de ambiente da aplicação.
+4. Substituir todos os valores de exemplo por secrets reais.
+5. Configurar os domínios:
+   - `app.seu-dominio.com.br` apontando para a porta interna `80` do serviço `frontend`.
+   - `api.seu-dominio.com.br` apontando para a porta interna `8000` do serviço `backend`.
+6. Ativar TLS automático no Coolify.
+7. Usar `/api/v1/health` como health check da API.
+
+O nome de serviço `postgres` é resolvido pela rede interna do Docker Compose.
+Não configure uma porta pública para PostgreSQL no Coolify.
+
+#### CI/CD com GitHub Actions
+
+O workflow `.github/workflows/ci.yml` executa lint e testes nos pull requests
+e pushes. Depois que backend, frontend e configuração de Compose passam, um
+push ou execução manual na branch `main` dispara o deploy de produção.
+
+Configure o GitHub Environment `production` e os seguintes secrets:
+
+- `COOLIFY_WEBHOOK_URL`: URL de deploy fornecida pelo serviço no Coolify.
+- `COOLIFY_APP_URL`: URL HTTPS pública do frontend.
+- `COOLIFY_API_URL`: URL HTTPS pública da API, sem barra final.
+
+A autorização de produção pode ser limitada a revisores no GitHub Environment.
+O webhook deve ser tratado como credencial e não deve aparecer em logs ou
+commits.
+
+As etapas posteriores aguardam o frontend e a API ficarem disponíveis. A
+validação da API exige `status: "ok"` no endpoint `/api/v1/health`.
+
+#### Operação
+
+Aplicar migrações manualmente, somente quando necessário:
+
+```bash
+docker compose -f docker-compose.production.yml run --rm migrations
+```
+
+Para instalar a aplicação em um computador doméstico com Ubuntu/Debian,
+consulte o [guia do servidor caseiro com Coolify](08-servidor-caseiro-coolify.md).
+
+Fazer backup do banco:
+
+```bash
+docker compose -f docker-compose.production.yml exec -T postgres \
+  pg_dump -U curupira -d curupira -Fc > curupira-$(date +%F).dump
+```
+
+Restaurar em uma base vazia:
+
+```bash
+docker compose -f docker-compose.production.yml exec -T postgres \
+  pg_restore -U curupira -d curupira --clean --if-exists --no-owner < curupira.dump
+```
+
+A restauração deve ser testada periodicamente em uma cópia separada. Backups,
+certificados e o volume `curupira_pgdata` devem ser monitorados fora do VPS,
+quando possível.
