@@ -159,6 +159,15 @@ O servidor de desenvolvimento Vite ficará disponível em `http://localhost:5173
 
 ### Backend
 
+Para validar migrations e PostGIS com o mesmo banco usado pela CI:
+
+```bash
+docker compose up -d postgres
+cd backend
+DATABASE_URL=postgresql+psycopg://curupira:curupira@localhost:5432/curupira alembic upgrade head
+pytest -v
+```
+
 ```bash
 cd backend
 ruff check .

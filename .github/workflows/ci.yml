@@ -9,9 +9,27 @@ on:
 jobs:
   backend:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4-alpine
+        env:
+          POSTGRES_DB: curupira_ci
+          POSTGRES_USER: curupira_ci
+          POSTGRES_PASSWORD: ci-postgres-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U curupira_ci -d curupira_ci"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=12
     defaults:
       run:
         working-directory: backend
+    env:
+      APP_ENV: test
+      DATABASE_URL: postgresql+psycopg://curupira_ci:ci-postgres-password@localhost:5432/curupira_ci
+      JWT_SECRET_KEY: ci-test-only-jwt-secret-key
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -23,6 +41,44 @@ jobs:
           pip install -r requirements.txt -r requirements-dev.txt
       - name: Lint with ruff
         run: ruff check .
+      - name: Run database migrations
+        run: alembic upgrade head
+      - name: Verify migration and PostGIS readiness
+        run: |
+          python - <<'PY'
+          import os
+          from sqlalchemy import create_engine, text
+
+          engine = create_engine(os.environ["DATABASE_URL"])
+          with engine.connect() as connection:
+              postgis = connection.execute(
+                  text("SELECT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'postgis')")
+              ).scalar_one()
+              properties = connection.execute(
+                  text("""
+                      SELECT EXISTS (
+                          SELECT 1 FROM information_schema.columns
+                          WHERE table_name = 'properties'
+                            AND column_name = 'boundary_geom'
+                      )
+                  """)
+              ).scalar_one()
+              plots = connection.execute(
+                  text("""
+                      SELECT EXISTS (
+                          SELECT 1 FROM information_schema.columns
+                          WHERE table_name = 'plots'
+                            AND column_name = 'polygon_geom'
+                      )
+                  """)
+              ).scalar_one()
+
+          if not postgis:
+              raise RuntimeError("PostGIS extension is not installed")
+          if not properties or not plots:
+              raise RuntimeError("Spatial migration columns are missing")
+          print("PostGIS and migration schema are ready")
+          PY
       - name: Run TDD and BDD tests
         run: pytest -v
 
