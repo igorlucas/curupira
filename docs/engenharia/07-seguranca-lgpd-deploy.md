@@ -42,11 +42,17 @@
 
    > **Importante (Exposição do PostgreSQL):** em produção, remova `ports: ["5432:5432"]` do serviço `postgres` no `docker-compose.yml` (ou vincule apenas a `127.0.0.1:5432:5432` e bloqueie a porta `5432` no firewall UFW).
 
-2. **Subir a stack e aplicar migrações**:
+2. **Aplicar migrações explicitamente e subir a stack**:
    ```bash
-   docker compose up -d --build
-   docker exec curupira-backend alembic upgrade head
+   docker compose up -d --build postgres
+   docker compose run --rm -e ALLOW_PRODUCTION_MIGRATIONS=true migrations
+   ALLOW_PRODUCTION_MIGRATIONS=true docker compose up -d --build backend frontend
    ```
+
+   O Compose local não aplica migrações automaticamente em produção: o serviço
+   `migrations` exige `ALLOW_PRODUCTION_MIGRATIONS=true`. Use a variável apenas
+   durante uma execução revisada e removível depois. Confirme o resultado antes de
+   iniciar o backend.
 
 3. **TLS/HTTPS automático e headers de segurança com Caddy**:
    ```caddyfile
