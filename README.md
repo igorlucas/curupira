@@ -52,16 +52,38 @@ Suba toda a stack (PostgreSQL/PostGIS, Backend e Frontend):
 docker compose up -d --build
 ```
 
-Na primeira inicialização e após alterações no esquema do banco, aplique as migrations:
+Na primeira inicialização e depois de alterações no esquema, o Compose executa
+`alembic upgrade head` em um serviço one-shot antes de iniciar o backend. O backend
+só inicia após a migration terminar com sucesso. Reinicializações são seguras: o
+Alembic ignora revisions já aplicadas.
 
 ```bash
-docker compose exec backend alembic upgrade head
+docker compose ps
+docker compose logs migrations
 ```
+
+Se uma migration falhar, o serviço `migrations` termina com erro e o backend não
+entra em execução. Consulte a causa com `docker compose logs migrations` e corrija
+a migration antes de tentar novamente.
 
 Serviços disponíveis:
 - **Frontend:** `http://localhost:3001` (configurável via `FRONTEND_PORT`)
 - **Backend (API / Docs):** `http://localhost:8000` (`http://localhost:8000/docs`)
 - **PostgreSQL + PostGIS:** `localhost:5432`
+
+#### Migrations em produção
+
+O serviço de migration não assume que migrations podem ser aplicadas automaticamente
+em produção. Com `APP_ENV=production`, ele falha de forma visível, a menos que
+`ALLOW_PRODUCTION_MIGRATIONS=true` seja informado explicitamente após revisão da
+alteração. Para aplicar manualmente e registrar a mudança operacional:
+
+```bash
+docker compose run --rm -e ALLOW_PRODUCTION_MIGRATIONS=true migrations
+ALLOW_PRODUCTION_MIGRATIONS=true docker compose up -d --build backend frontend
+```
+
+Não mantenha `ALLOW_PRODUCTION_MIGRATIONS=true` como padrão no `.env` de produção.
 
 Para criar o primeiro administrador em desenvolvimento, configure no `.env` local (não versionado):
 
