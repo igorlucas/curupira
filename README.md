@@ -2,7 +2,7 @@
 
 Sistema de monitoramento inteligente para **silvicultura**, combinando sensoriamento remoto (**Sentinel-2 / Copernicus**) e **Inteligência Artificial** para transformar dados de satélite em decisões rápidas no campo.
 
-> A documentação de negócios, planejamento e modelagem do projeto está em [`docs/README.md`](docs/README.md).
+> A documentação de negócios, planejamento e modelagem do projeto está em [`docs/README.md`](docs/README.md). O deploy no Render está em [`docs/engenharia/09-operacoes-render.md`](docs/engenharia/09-operacoes-render.md).
 
 ## Stack Tecnológica
 
