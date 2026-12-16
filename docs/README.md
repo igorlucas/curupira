@@ -12,6 +12,7 @@ Substituir análises manuais de mapas e relatórios por um **dashboard executivo
 - [01 - Comunicação: Alinhamento com Stakeholders, Objetivos e Expectativas](negocios/01-comunicacao-alinhamento.md)
 - [02 - Planejamento: Requisitos, Escopo, Metas, Recursos e Cronograma](negocios/02-planejamento.md)
 - [03 - Modelagem: Diagramas, Casos de Uso, Histórias de Usuário e Especificações Técnicas](negocios/03-modelagem.md)
+- [Plano de Validação e Oportunidades de Teste](negocios/04-plano-validacao-testes.md)
 
 ### Fase de Construção (Desenvolvimento)
 - [04 - Construção: Metodologia Ágil, GitHub Flow, Padrões SOLID e Backlog de Issues](engenharia/04-construcao-plano-execucao.md)

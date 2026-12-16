@@ -183,6 +183,8 @@ npm test
 npm run build
 ```
 
+A CI usa Node 22. Se o `npm` falhar com `Invalid Version:` numa versão mais recente, use Node 22 e volte a correr `npm ci` em `frontend/`.
+
 ## Contribuição
 
 Consulte o [Guia de Contribuição (`CONTRIBUTING.md`)](CONTRIBUTING.md) para detalhes sobre o fluxo de trabalho (GitHub Flow), criação de branches e abertura de Pull Requests.
