@@ -16,11 +16,11 @@ from app.application.ports.executive_text_port import (
     ExecutiveMonthlyPoint,
     ExecutiveReportInput,
 )
-from app.domain.satellite.cloud_mask import is_observation_stale
 from app.domain.satellite.alerts import (
     format_vigor_alert_message,
     translate_vigor_alert_message,
 )
+from app.domain.satellite.cloud_mask import is_observation_stale
 from app.domain.satellite.indices import compute_monthly_evolution
 from app.domain.satellite.strategies import (
     FireRiskInput,
