@@ -23,3 +23,9 @@
 ## 3. Cobertura Automatizada
 
 - Teste E2E em [`backend/tests/integration/test_e2e_silviculture_pipeline.py`](../../backend/tests/integration/test_e2e_silviculture_pipeline.py) validando o fluxo completo: polígono brasileiro → máscara SCL → NDVI/NDMI → alerta → risco/biomassa → síntese executiva → HTML/PDF.
+
+## 4. Estado da Issue #15
+
+- **Issue #15:** fechada em 08/12/2026 após a calibração dos limiares documentada neste relatório e a cobertura E2E automatizada.
+- Este documento registra um piloto técnico inicial. Ele não prova validação estatística em múltiplas propriedades ou operação contínua em ambiente de produção.
+- Critérios operacionais adicionais permanecem no backlog da Issue #16 (hardening, segurança, LGPD e deploy).

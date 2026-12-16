@@ -3,6 +3,12 @@ from datetime import UTC, datetime
 from html import escape
 
 from app.application.ports.executive_text_port import ExecutiveReportSections
+from app.domain.satellite.alerts import translate_vigor_alert_message
+from app.infrastructure.ai.executive_text_adapter import (
+    translate_alert_status,
+    translate_alert_severity,
+    translate_fire_risk_level,
+)
 
 
 @dataclass(frozen=True)
@@ -32,6 +38,7 @@ class ExecutivePdfReportData:
     sections: ExecutiveReportSections
     alerts: tuple[ExecutivePdfAlertRow, ...] = ()
     generated_at: datetime | None = None
+    language: str = "pt"
 
 
 class WeasyPrintPDFAdapter:
@@ -39,15 +46,28 @@ class WeasyPrintPDFAdapter:
 
     def render_html(self, data: ExecutivePdfReportData) -> str:
         generated_at = data.generated_at or datetime.now(UTC)
+        is_en = data.language == "en"
         obs_str = (
-            data.last_valid_observation_at.strftime("%d/%m/%Y")
+            (
+                data.last_valid_observation_at.strftime("%m/%d/%Y")
+                if is_en
+                else data.last_valid_observation_at.strftime("%d/%m/%Y")
+            )
             if data.last_valid_observation_at
-            else "Nenhuma leitura limpa registrada"
+            else ("No clean reading recorded" if is_en else "Nenhuma leitura limpa registrada")
         )
         stale_badge = (
-            '<span class="badge warn">Defasagem &gt; 20 dias (nuvens ou sem coleta)</span>'
+            (
+                '<span class="badge warn">Stale &gt; 20 days (clouds or no collection)</span>'
+                if is_en
+                else '<span class="badge warn">Defasagem &gt; 20 dias (nuvens ou sem coleta)</span>'
+            )
             if data.is_stale
-            else '<span class="badge ok">Leitura recente</span>'
+            else (
+                '<span class="badge ok">Recent reading</span>'
+                if is_en
+                else '<span class="badge ok">Leitura recente</span>'
+            )
         )
         score_str = f"{data.fire_risk_score:.1f}/100" if data.fire_risk_score is not None else "—"
         biomass_str = (
@@ -55,28 +75,55 @@ class WeasyPrintPDFAdapter:
             if data.biomass_variation_pct is not None
             else "—"
         )
-        source_label = "IA Grounded" if data.sections.generated_by == "llm" else "Determinístico"
+        source_label = (
+            ("AI Grounded" if is_en else "IA Fundamentada")
+            if data.sections.generated_by == "llm"
+            else ("Deterministic" if is_en else "Determinístico")
+        )
 
         alerts_rows = ""
         if data.alerts:
             for a in data.alerts:
                 alerts_rows += (
                     "<tr>"
-                    f"<td>{escape(a.severity)}</td>"
-                    f"<td>{escape(a.status)}</td>"
+                    f"<td>{escape(translate_alert_severity(a.severity, data.language))}</td>"
+                    f"<td>{escape(translate_alert_status(a.status, data.language))}</td>"
                     f"<td>-{a.drop_pct:.1f}% ({a.days_window}d)</td>"
-                    f"<td>{escape(a.message)}</td>"
+                    f"<td>{escape(translate_vigor_alert_message(a.message, a.drop_pct, a.days_window, data.language))}</td>"
                     "</tr>"
                 )
         else:
             alerts_rows = (
                 '<tr><td colspan="4" class="muted">'
-                "Nenhum alerta ativo de queda de vigor registrado."
-                "</td></tr>"
+                + (
+                    "No active vigor-drop alert recorded."
+                    if is_en
+                    else "Nenhum alerta ativo de queda de vigor registrado."
+                )
+                + "</td></tr>"
             )
 
+        text = {
+            "title": "Executive Report" if is_en else "Relatório Executivo",
+            "generated": "Generated" if is_en else "Gerado",
+            "last": "Last clean Sentinel-2 reading" if is_en else "Última leitura Sentinel-2 limpa",
+            "area": "Monitored Area" if is_en else "Área Monitorada",
+            "fire": "Fire Risk" if is_en else "Risco de Incêndio",
+            "critical": "Critical Plots" if is_en else "Talhões Críticos",
+            "loss": "Vigor Loss" if is_en else "Perda de Vigor",
+            "biomass": "Biomass (% month)" if is_en else "Biomassa (% mês)",
+            "summary": "Executive Summary" if is_en else "Resumo Executivo",
+            "areas": "Critical Areas" if is_en else "Áreas Críticas",
+            "recommendations": "Recommendations" if is_en else "Recomendações",
+            "severity": "Severity" if is_en else "Severidade",
+            "status": "Status" if is_en else "Status",
+            "drop": "NDVI Drop" if is_en else "Queda NDVI",
+            "detail": "Detail" if is_en else "Detalhe",
+            "footer": "Intelligent Forestry" if is_en else "Silvicultura Inteligente",
+        }
+
         return f"""<!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="{"en" if is_en else "pt-BR"}">
 <head>
 <meta charset="utf-8" />
 <style>
@@ -118,50 +165,50 @@ class WeasyPrintPDFAdapter:
 </head>
 <body>
   <header>
-    <h1>Relatório Executivo — {escape(data.property_name)}</h1>
+    <h1>{text["title"]} — {escape(data.property_name)}</h1>
     <div class="meta">
-      Gerado em {generated_at.strftime("%d/%m/%Y %H:%M UTC")} &bull;
-      Última leitura Sentinel-2 limpa: <strong>{escape(obs_str)}</strong> &bull;
+      {text["generated"]}{": " if is_en else " em "}{generated_at.strftime("%m/%d/%Y %H:%M UTC" if is_en else "%d/%m/%Y %H:%M UTC")} &bull;
+      {text["last"]}: <strong>{escape(obs_str)}</strong> &bull;
       {stale_badge}
     </div>
   </header>
 
   <section class="kpis">
     <div class="kpi">
-      <div class="kpi-label">Área Monitorada</div>
+      <div class="kpi-label">{text["area"]}</div>
       <div class="kpi-value">{data.monitored_area_ha:,.2f} ha</div>
     </div>
     <div class="kpi">
-      <div class="kpi-label">Risco de Incêndio</div>
-      <div class="kpi-value">{escape(data.fire_risk_level)} ({score_str})</div>
+      <div class="kpi-label">{text["fire"]}</div>
+      <div class="kpi-value">{escape(translate_fire_risk_level(data.fire_risk_level, data.language))} ({score_str})</div>
     </div>
     <div class="kpi">
-      <div class="kpi-label">Talhões Críticos</div>
+      <div class="kpi-label">{text["critical"]}</div>
       <div class="kpi-value">{data.critical_plots_count}</div>
     </div>
     <div class="kpi">
-      <div class="kpi-label">Perda de Vigor</div>
+      <div class="kpi-label">{text["loss"]}</div>
       <div class="kpi-value">{data.vigor_loss_area_ha:,.2f} ha</div>
     </div>
     <div class="kpi">
-      <div class="kpi-label">Biomassa (% mês)</div>
+      <div class="kpi-label">{text["biomass"]}</div>
       <div class="kpi-value">{biomass_str}</div>
     </div>
   </section>
 
-  <h2>Resumo Executivo ({source_label})</h2>
+  <h2>{text["summary"]} ({source_label})</h2>
   <p>{escape(data.sections.resumo_executivo)}</p>
 
-  <h2>Áreas Críticas</h2>
+  <h2>{text["areas"]}</h2>
   <p>{escape(data.sections.areas_criticas)}</p>
 
   <table>
     <thead>
       <tr>
-        <th>Severidade</th>
-        <th>Status</th>
-        <th>Queda NDVI</th>
-        <th>Detalhe</th>
+        <th>{text["severity"]}</th>
+        <th>{text["status"]}</th>
+        <th>{text["drop"]}</th>
+        <th>{text["detail"]}</th>
       </tr>
     </thead>
     <tbody>
@@ -169,11 +216,11 @@ class WeasyPrintPDFAdapter:
     </tbody>
   </table>
 
-  <h2>Recomendações</h2>
+  <h2>{text["recommendations"]}</h2>
   <p>{escape(data.sections.recomendacoes)}</p>
 
   <footer>
-    Curupira &mdash; Silvicultura Inteligente &bull; Dados espectrais Sentinel-2 (Copernicus)
+    Curupira &mdash; {text["footer"]} &bull; {"Sentinel-2 spectral data (Copernicus)" if is_en else "Dados espectrais Sentinel-2 (Copernicus)"}
   </footer>
 </body>
 </html>"""

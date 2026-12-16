@@ -11,11 +11,48 @@ from app.application.ports.executive_text_port import (
 )
 
 
-def build_grounded_payload(data: ExecutiveReportInput) -> dict[str, Any]:
+def translate_fire_risk_level(level: str, language: str) -> str:
+    if language != "en":
+        return level
+    return {
+        "Baixo": "Low",
+        "Moderado": "Moderate",
+        "Alto": "High",
+        "Crítico": "Critical",
+        "Indisponível": "Unavailable",
+    }.get(level, level)
+
+
+def translate_alert_severity(severity: str, language: str) -> str:
+    if language != "en":
+        return severity
+    return {
+        "BAIXA": "LOW",
+        "MODERADA": "MODERATE",
+        "ALTA": "HIGH",
+        "CRÍTICA": "CRITICAL",
+    }.get(severity.upper(), severity)
+
+
+def translate_alert_status(status: str, language: str) -> str:
+    if language != "en":
+        return status
+    return {
+        "Novo": "New",
+        "Inspeção Agendada": "Inspection Scheduled",
+        "Em acompanhamento": "In progress",
+        "Resolvido": "Resolved",
+    }.get(status, status)
+
+
+def build_grounded_payload(
+    data: ExecutiveReportInput,
+    language: str = "pt",
+) -> dict[str, Any]:
     """Constrói payload JSON estritamente ancorado nas métricas calculadas (zero PII)."""
     return {
         "monitored_area_ha": round(data.monitored_area_ha, 2),
-        "fire_risk_level": data.fire_risk_level,
+        "fire_risk_level": translate_fire_risk_level(data.fire_risk_level, language),
         "fire_risk_score": (
             round(data.fire_risk_score, 1) if data.fire_risk_score is not None else None
         ),
@@ -42,8 +79,8 @@ def build_grounded_payload(data: ExecutiveReportInput) -> dict[str, Any]:
         ],
         "alerts": [
             {
-                "severity": a.severity,
-                "status": a.status,
+                "severity": translate_alert_severity(a.severity, language),
+                "status": translate_alert_status(a.status, language),
                 "drop_pct": round(a.drop_pct, 1),
                 "days_window": a.days_window,
             }
@@ -55,7 +92,16 @@ def build_grounded_payload(data: ExecutiveReportInput) -> dict[str, Any]:
 class DeterministicExecutiveTextGenerator(ExecutiveTextGeneratorPort):
     """Gerador determinístico de fallback baseado exclusivamente nos números calculados."""
 
-    def generate(self, data: ExecutiveReportInput) -> ExecutiveReportSections:
+    def generate(
+        self,
+        data: ExecutiveReportInput,
+        language: str = "pt",
+    ) -> ExecutiveReportSections:
+        if language == "en":
+            return self._generate_en(data)
+        return self._generate_pt(data)
+
+    def _generate_pt(self, data: ExecutiveReportInput) -> ExecutiveReportSections:
         obs_info = (
             f"última leitura limpa em {data.last_valid_observation_at.strftime('%d/%m/%Y')}"
             if data.last_valid_observation_at
@@ -134,6 +180,84 @@ class DeterministicExecutiveTextGenerator(ExecutiveTextGeneratorPort):
             generated_by="fallback",
         )
 
+    def _generate_en(self, data: ExecutiveReportInput) -> ExecutiveReportSections:
+        obs_info = (
+            f"last clean reading on {data.last_valid_observation_at.strftime('%m/%d/%Y')}"
+            if data.last_valid_observation_at
+            else "no clean Sentinel-2 reading recorded yet"
+        )
+        stale_note = " (stale by more than 20 days due to clouds or no collection)" if data.is_stale else ""
+        if not data.last_valid_observation_at:
+            resumo = (
+                f"The monitored property has {data.monitored_area_ha:,.2f} ha "
+                f"registered, {obs_info}{stale_note}. Fire risk, critical plots, "
+                "and biomass indicators await the first valid collection."
+            )
+        else:
+            score_text = (
+                f"{data.fire_risk_score:.1f}/100"
+                if data.fire_risk_score is not None
+                else "unavailable"
+            )
+            biomass_text = (
+                f"{data.biomass_variation_pct:+.1f}%"
+                if data.biomass_variation_pct is not None
+                else "unavailable"
+            )
+            fire_risk_level = translate_fire_risk_level(data.fire_risk_level, "en")
+            resumo = (
+                f"The property has {data.monitored_area_ha:,.2f} ha registered, "
+                f"with {obs_info}{stale_note}. The current fire risk is "
+                f"{fire_risk_level} (score {score_text}) and the estimated "
+                f"monthly biomass variation is {biomass_text}."
+            )
+
+        if data.critical_plots_count == 0 and not data.alerts:
+            areas_criticas = (
+                "No critical plot or vigor-drop alert was recorded in the evaluated period."
+            )
+        else:
+            alerts_text = "; ".join(
+                f"[{translate_alert_severity(a.severity, 'en')} - "
+                f"{translate_alert_status(a.status, 'en')}] "
+                f"{a.drop_pct:.1f}% drop over {a.days_window}d"
+                for a in data.alerts[:5]
+            )
+            areas_criticas = (
+                f"{data.critical_plots_count} critical plot(s) were identified, "
+                f"totaling {data.vigor_loss_area_ha:,.2f} ha with vigor loss."
+                + (f" Priority alerts: {alerts_text}." if alerts_text else "")
+            )
+
+        recs: list[str] = []
+        if not data.last_valid_observation_at or data.is_stale:
+            recs.append(
+                "Wait for or synchronize a new Sentinel-2 pass without cloud coverage "
+                "to update the spectral indices."
+            )
+        if data.critical_plots_count > 0 or data.alerts:
+            recs.append(
+                "Prioritize field inspections in plots with active alerts to check "
+                "water stress, pests, or vegetation suppression."
+            )
+        if data.fire_risk_level in ("Alto", "Crítico"):
+            fire_risk_level = translate_fire_risk_level(data.fire_risk_level, "en")
+            recs.append(
+                "Strengthen firebreaks, brigades, and preventive monitoring due to "
+                f"{fire_risk_level.lower()} fire risk."
+            )
+        if not recs:
+            recs.append(
+                "Maintain routine periodic satellite monitoring and track monthly NDVI evolution."
+            )
+
+        return ExecutiveReportSections(
+            resumo_executivo=resumo,
+            areas_criticas=areas_criticas,
+            recomendacoes=" ".join(recs),
+            generated_by="fallback",
+        )
+
 
 class LLMExecutiveTextAdapter(ExecutiveTextGeneratorPort):
     """Adaptador LLM com grounding estrito em JSON e fallback determinístico automático."""
@@ -152,7 +276,17 @@ class LLMExecutiveTextAdapter(ExecutiveTextGeneratorPort):
         self._timeout_seconds = timeout_seconds
         self._fallback = fallback or DeterministicExecutiveTextGenerator()
 
-    def _build_prompt(self, payload: dict[str, Any]) -> str:
+    def _build_prompt(self, payload: dict[str, Any], language: str = "pt") -> str:
+        if language == "en":
+            return (
+                "You are a forestry analyst. Write 3 concise blocks in English "
+                "using EXCLUSIVELY the numbers and values in the JSON below, without inventing data:\n"
+                "1. resumo_executivo\n"
+                "2. areas_criticas\n"
+                "3. recomendacoes\n\n"
+                "Respond only with valid JSON containing these 3 text keys.\n"
+                f"Data: {json.dumps(payload, ensure_ascii=False)}"
+            )
         return (
             "Você é um analista florestal. Redija 3 blocos objetivos em português "
             "usando EXCLUSIVAMENTE os números do JSON abaixo, sem inventar dados:\n"
@@ -211,6 +345,7 @@ class LLMExecutiveTextAdapter(ExecutiveTextGeneratorPort):
         areas: str,
         recs: str,
         payload: dict[str, Any],
+        language: str = "pt",
     ) -> bool:
         """Verifica grounding numérico (por valor) e consistência qualitativa básica."""
         combined = f"{resumo} {areas} {recs}"
@@ -240,38 +375,77 @@ class LLMExecutiveTextAdapter(ExecutiveTextGeneratorPort):
         lowered = combined.lower()
         if fire_level and fire_level not in resumo.lower():
             return False
-        for other_level in ("baixo", "moderado", "alto", "crítico"):
-            if other_level != fire_level and re.search(
-                rf"\brisco(?:\s+de\s+incêndio)?\s+{other_level}\b", lowered
-            ):
-                return False
+        other_levels = (
+            ("low", "moderate", "high", "critical")
+            if language == "en"
+            else ("baixo", "moderado", "alto", "crítico")
+        )
+        risk_pattern = (
+            r"\brisk(?:\s+of\s+fire)?\s+{level}\b"
+            if language == "en"
+            else r"\brisco(?:\s+de\s+incêndio)?\s+{level}\b"
+        )
+        reversed_risk_pattern = (
+            r"\b{level}\s+(?:fire\s+risk|risk)\b"
+            if language == "en"
+            else r"\b{level}\s+risco(?:\s+de\s+incêndio)?\b"
+        )
+        for other_level in other_levels:
+            if other_level != fire_level:
+                if re.search(risk_pattern.format(level=other_level), lowered):
+                    return False
+                if re.search(reversed_risk_pattern.format(level=other_level), lowered):
+                    return False
 
         forbidden_claims = (
-            "ilegal",
-            "crime",
-            "multa",
-            "embargo",
-            "jurídic",
-            "judicial",
-            "autuação",
+            (
+                "illegal",
+                "crime",
+                "fine",
+                "embargo",
+                "legal",
+                "judicial",
+                "penalty",
+            )
+            if language == "en"
+            else (
+                "ilegal",
+                "crime",
+                "multa",
+                "embargo",
+                "jurídic",
+                "judicial",
+                "autuação",
+            )
         )
         if any(term in lowered for term in forbidden_claims):
             return False
 
-        if payload.get("is_stale") and any(
-            term in lowered for term in ("dados atuais", "leitura recente", "atualizado hoje")
-        ):
+        stale_claims = (
+            ("current data", "recent reading", "updated today")
+            if language == "en"
+            else ("dados atuais", "leitura recente", "atualizado hoje")
+        )
+        if payload.get("is_stale") and any(term in lowered for term in stale_claims):
             return False
 
         biomass_var = float(payload.get("biomass_variation_pct", 0) or 0)
+        biomass_increase_claims = (
+            ("increasing", "biomass growth", "biomass increase")
+            if language == "en"
+            else ("em aumento", "crescimento de biomassa", "alta de biomassa")
+        )
+        biomass_decrease_claims = (
+            ("biomass decline", "biomass decrease", "biomass loss")
+            if language == "en"
+            else ("queda de biomassa", "redução de biomassa", "perda de biomassa")
+        )
         if biomass_var < 0 and any(
-            term in lowered
-            for term in ("em aumento", "crescimento de biomassa", "alta de biomassa")
+            term in lowered for term in biomass_increase_claims
         ):
             return False
         if biomass_var > 0 and any(
-            term in lowered
-            for term in ("queda de biomassa", "redução de biomassa", "perda de biomassa")
+            term in lowered for term in biomass_decrease_claims
         ):
             return False
 
@@ -279,19 +453,22 @@ class LLMExecutiveTextAdapter(ExecutiveTextGeneratorPort):
         if isinstance(monthly, list) and monthly:
             last_delta = monthly[-1].get("delta_pct")
             if isinstance(last_delta, (int, float)):
+                monthly_increase_claims = (
+                    ("monthly growth", "monthly increase", "ndvi increase", "monthly rise")
+                    if language == "en"
+                    else ("crescimento mensal", "alta mensal", "alta no ndvi", "aumento mensal")
+                )
+                monthly_decrease_claims = (
+                    ("monthly decline", "monthly decrease", "ndvi decline", "monthly drop")
+                    if language == "en"
+                    else ("queda mensal", "redução mensal", "queda no ndvi")
+                )
                 if last_delta < 0 and any(
-                    term in lowered
-                    for term in (
-                        "crescimento mensal",
-                        "alta mensal",
-                        "alta no ndvi",
-                        "aumento mensal",
-                    )
+                    term in lowered for term in monthly_increase_claims
                 ):
                     return False
                 if last_delta > 0 and any(
-                    term in lowered
-                    for term in ("queda mensal", "redução mensal", "queda no ndvi")
+                    term in lowered for term in monthly_decrease_claims
                 ):
                     return False
 
@@ -299,39 +476,64 @@ class LLMExecutiveTextAdapter(ExecutiveTextGeneratorPort):
         has_alerts = bool(payload.get("alerts"))
         areas_lower = areas.lower()
         if critical_count == 0 and not has_alerts:
-            if not any(neg in areas_lower for neg in ("nenhum", "sem ", "0 ")):
+            negative_terms = (
+                ("no ", "none", "0 ")
+                if language == "en"
+                else ("nenhum", "sem ", "0 ")
+            )
+            if not any(neg in areas_lower for neg in negative_terms):
                 return False
         else:
             contradictions = (
-                "nenhum talhão",
-                "nenhum alerta",
-                "sem talhões",
-                "sem alertas",
-                "não há talhão",
-                "não há talhões",
-                "não existem talhões",
-                "0 talhão",
-                "0 talhões",
-                "0 alerta",
-                "0 alertas",
+                (
+                    "no critical plot",
+                    "no plot",
+                    "no alert",
+                    "no alerts",
+                    "0 plot",
+                    "0 critical plot",
+                )
+                if language == "en"
+                else (
+                    "nenhum talhão",
+                    "nenhum alerta",
+                    "sem talhões",
+                    "sem alertas",
+                    "não há talhão",
+                    "não há talhões",
+                    "não existem talhões",
+                    "0 talhão",
+                    "0 talhões",
+                    "0 alerta",
+                    "0 alertas",
+                )
             )
             if any(contra in lowered for contra in contradictions):
                 return False
-            if not any(kw in areas_lower for kw in ("talhão", "talhões", "alerta")):
+            area_keywords = (
+                ("plot", "plots", "alert")
+                if language == "en"
+                else ("talhão", "talhões", "alerta")
+            )
+            if not any(kw in areas_lower for kw in area_keywords):
                 return False
 
         return True
 
-    def generate(self, data: ExecutiveReportInput) -> ExecutiveReportSections:
+    def generate(
+        self,
+        data: ExecutiveReportInput,
+        language: str = "pt",
+    ) -> ExecutiveReportSections:
         if not self._api_key or not data.last_valid_observation_at:
-            return self._fallback.generate(data)
+            return self._fallback.generate(data, language)
 
-        payload = build_grounded_payload(data)
-        prompt = self._build_prompt(payload)
+        payload = build_grounded_payload(data, language)
+        prompt = self._build_prompt(payload, language)
         try:
             parsed = self._call_llm(prompt)
             if not isinstance(parsed, dict):
-                return self._fallback.generate(data)
+                return self._fallback.generate(data, language)
             raw_resumo = parsed.get("resumo_executivo")
             raw_areas = parsed.get("areas_criticas")
             raw_recs = parsed.get("recomendacoes")
@@ -340,14 +542,14 @@ class LLMExecutiveTextAdapter(ExecutiveTextGeneratorPort):
                 and isinstance(raw_areas, str)
                 and isinstance(raw_recs, str)
             ):
-                return self._fallback.generate(data)
+                return self._fallback.generate(data, language)
             resumo = raw_resumo.strip()
             areas = raw_areas.strip()
             recs = raw_recs.strip()
             if not (resumo and areas and recs):
-                return self._fallback.generate(data)
-            if not self._is_grounded(resumo, areas, recs, payload):
-                return self._fallback.generate(data)
+                return self._fallback.generate(data, language)
+            if not self._is_grounded(resumo, areas, recs, payload, language):
+                return self._fallback.generate(data, language)
             return ExecutiveReportSections(
                 resumo_executivo=resumo,
                 areas_criticas=areas,
@@ -365,4 +567,4 @@ class LLMExecutiveTextAdapter(ExecutiveTextGeneratorPort):
             ValueError,
             TypeError,
         ):
-            return self._fallback.generate(data)
+            return self._fallback.generate(data, language)

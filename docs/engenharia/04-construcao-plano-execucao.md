@@ -157,7 +157,9 @@ As issues abaixo representam o plano completo de execução para importação/ca
 - **Marco 1 — Concluído:** Infraestrutura Docker (`postgres` + PostGIS, `backend`, `frontend`), autenticação/perfil/privacidade, CRUD completo de propriedades (com perímetro GeoJSON e cálculo automático de área) e CRUD + importação (`GeoJSON`, `KML`, `Shapefile .zip`) de talhões com restrição espacial pelo perímetro.
 - **Evoluções Pós-Marco 1 — Concluídas:** Landing page pública, fluxo de solicitações de acesso (`POST /api/v1/access-requests`), painel administrativo de solicitações e usuários (`/api/v1/admin/*`), seletor de unidade de área (`ha`, `km²`, `m²`) e padronização visual com **Heroicons**.
 - **Marco 2 — Concluído (núcleo de processamento):** Porta `SatelliteCatalogPort` + `CopernicusSTACAdapter` (busca STAC, recorte COG com conversão de CRS e reamostragem 20 m -> 10 m), funções de domínio para máscara de nuvens `SCL` (`evaluate_scl_mask` >= 70% e `is_observation_stale` > 20 dias), cálculo de `NDVI`/`NDMI` e evolução mensal (`compute_monthly_evolution`), além do caso de uso `process_plot_observation` e modelos `satellite_observations` e `plot_metrics` com idempotência. *(Agendamento periódico e exposição nos endpoints ficam para o Marco 3.)*
-- **Marcos 3 a 5 — Pendentes:** Indicadores/alertas/dashboard, relatórios IA/PDF e hardening de produção.
+- **Marco 3 — Concluído:** indicadores de risco/biomassa, motor de alertas, dashboard executivo, mapa de camadas e atualização de status dos alertas possuem implementação e testes.
+- **Marco 4 — Concluído no núcleo:** adaptador LLM com grounding/fallback determinístico e exportação PDF via WeasyPrint estão implementados; a expansão para resumo bilíngue PT/EN está prevista no backlog aberto #75/#76.
+- **Marco 5 — Parcialmente concluído:** a Issue #15 foi fechada após a calibração piloto e os testes E2E automatizados documentados em [`06-calibracao-e2e-sentinel2.md`](06-calibracao-e2e-sentinel2.md). A validação com dados reais não substitui um piloto formal de adoção nem transforma o MVP em homologação de campo contínua. A Issue #16 segue como item de hardening/deploy a verificar contra o ambiente vigente.
 
 ### Endpoints Implementados na API v1
 - **Saúde:** `GET /api/v1/health`
@@ -167,3 +169,16 @@ As issues abaixo representam o plano completo de execução para importação/ca
 - **Privacidade (LGPD):** `GET /api/v1/privacy/export`, `DELETE /api/v1/privacy/account`
 - **Propriedades:** `POST /api/v1/properties`, `GET /api/v1/properties`, `GET /api/v1/properties/{property_id}`, `PATCH /api/v1/properties/{property_id}`, `DELETE /api/v1/properties/{property_id}`
 - **Talhões:** `POST /api/v1/properties/{property_id}/plots/import`, `POST /api/v1/properties/{property_id}/plots`, `GET /api/v1/properties/{property_id}/plots`, `PATCH /api/v1/properties/{property_id}/plots/{plot_id}`, `DELETE /api/v1/properties/{property_id}/plots/{plot_id}`
+- **Dashboard e Alertas:** `GET /api/v1/properties/{property_id}/dashboard`, `GET /api/v1/properties/{property_id}/map-layers`, `POST /api/v1/properties/{property_id}/alerts/process`, `GET /api/v1/properties/{property_id}/alerts`, `PATCH /api/v1/alerts/{alert_id}`
+- **Síntese e Relatórios:** `GET /api/v1/properties/{property_id}/executive-summary`, `POST /api/v1/properties/{property_id}/reports/pdf`
+
+### Reconciliação do backlog (#77)
+
+| Marco/critério | Estado atual | Evidência |
+| :--- | :--- | :--- |
+| Marco 1 e LGPD | Concluído | Docker/PostGIS, autenticação, propriedades/talhões e testes LGPD no repositório |
+| Marco 2 — motor Sentinel-2 | Concluído no núcleo | Adaptador STAC, máscara SCL, NDVI/NDMI, idempotência e pipeline E2E |
+| Marco 3 — indicadores/dashboard | Concluído | Dashboard, alertas, mapa e testes unitários/integrados |
+| Marco 4 — IA/PDF | Concluído no núcleo | Síntese grounded/fallback e PDF WeasyPrint; i18n bilíngue em #75/#76 |
+| Marco 5 — piloto/calibração | Parcialmente concluído | #15 fechada; resultados documentados, mas não há evidência de homologação operacional contínua |
+| Marco 5 — segurança/deploy | Pendente de validação explícita | A Issue #16 continua como backlog de hardening até a revisão de ambiente ser concluída |

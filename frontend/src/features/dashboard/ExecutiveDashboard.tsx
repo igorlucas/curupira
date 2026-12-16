@@ -22,6 +22,7 @@ import type {
   PropertyDashboardResponse,
 } from "../../types/api";
 import { type AreaUnit, formatArea } from "../../utils/geo";
+import { useI18n } from "../../i18n/I18nContext";
 
 interface ExecutiveDashboardProps {
   token: string;
@@ -37,12 +38,33 @@ const RISK_STYLES: Record<string, string> = {
   Crítico: "border-rose-500/40 bg-rose-500/10 text-rose-300",
 };
 
+function translateRisk(level: string, language: "pt" | "en"): string {
+  if (language !== "en") return level;
+  return {
+    Baixo: "Low",
+    Moderado: "Moderate",
+    Alto: "High",
+    Crítico: "Critical",
+  }[level] ?? level;
+}
+
+function translateSeverity(severity: string, language: "pt" | "en"): string {
+  if (language !== "en") return severity;
+  return {
+    BAIXA: "LOW",
+    MODERADA: "MODERATE",
+    ALTA: "HIGH",
+    CRÍTICA: "CRITICAL",
+  }[severity] ?? severity;
+}
+
 export function ExecutiveDashboard({
   token,
   propertyId,
   areaUnit,
   onUnauthorized,
 }: ExecutiveDashboardProps) {
+  const { language, t } = useI18n();
   const [data, setData] = useState<PropertyDashboardResponse | null>(null);
   const [summary, setSummary] = useState<ExecutiveSummaryResponse | null>(null);
   const [loading, setLoading] = useState(false);
@@ -99,7 +121,7 @@ export function ExecutiveDashboard({
         }
       }
     },
-    [propertyId, token, onUnauthorized],
+    [propertyId, token, onUnauthorized, language],
   );
 
   useEffect(() => {
@@ -148,7 +170,7 @@ export function ExecutiveDashboard({
   if (!propertyId) {
     return (
       <section className="flex-1 rounded-2xl border border-slate-800 bg-slate-900/90 p-6 flex items-center justify-center text-sm text-slate-400">
-        Selecione uma propriedade na barra lateral para visualizar o Dashboard Executivo.
+        {t("selectProperty")}
       </section>
     );
   }
@@ -158,22 +180,22 @@ export function ExecutiveDashboard({
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
         <div>
           <h2 className="text-xl font-bold text-white">
-            Dashboard Executivo {data ? `— ${data.property_name}` : ""}
+            {t("executiveDashboard")} {data ? `— ${data.property_name}` : ""}
           </h2>
           <div className="mt-1 space-y-0.5 text-xs text-slate-400">
             <p>
               {data?.last_valid_observation_at
-                ? `Última leitura limpa: ${new Date(data.last_valid_observation_at).toLocaleDateString("pt-BR")}`
-                : "Nenhuma leitura Sentinel-2 limpa registrada ainda."}
+                ? `${t("lastCleanReading")}: ${new Date(data.last_valid_observation_at).toLocaleDateString(language === "pt" ? "pt-BR" : "en-US")}`
+                : t("noCleanReadingYet")}
             </p>
             {data?.last_observation_at && (
               <p>
-                Última passagem do satélite:{" "}
-                {new Date(data.last_observation_at).toLocaleDateString("pt-BR")}
+                {t("lastSatellitePass")}:{" "}
+                {new Date(data.last_observation_at).toLocaleDateString(language === "pt" ? "pt-BR" : "en-US")}
               </p>
             )}
             {data?.is_stale && (
-              <p className="text-amber-400/90">Defasagem &gt; 20 dias (nuvens ou sem coleta)</p>
+              <p className="text-amber-400/90">{t("staleReading")}</p>
             )}
           </div>
         </div>
@@ -190,7 +212,7 @@ export function ExecutiveDashboard({
             }`}
           >
             <ArrowDownTrayIcon className="h-4 w-4" aria-hidden="true" />
-            {downloadingPdf ? "Gerando PDF..." : "Gerar Relatório PDF"}
+            {downloadingPdf ? t("generatingPdf") : t("generatePdf")}
           </button>
           <button
             type="button"
@@ -208,7 +230,7 @@ export function ExecutiveDashboard({
               className={`h-4 w-4 ${loading ? "animate-spin" : ""}`}
               aria-hidden="true"
             />
-            {loading ? "Atualizando..." : "Atualizar"}
+            {loading ? t("refreshing") : t("refresh")}
           </button>
         </div>
       </div>
@@ -225,13 +247,13 @@ export function ExecutiveDashboard({
             <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
               {data.cloudy_observations_count && data.cloudy_observations_count > 0 ? (
                 <>
-                  As últimas {data.cloudy_observations_count} cenas Sentinel-2 encontradas
-                  estavam cobertas por nuvens; aguardando próxima passagem limpa.
+                  {t("cloudyScenes")} {data.cloudy_observations_count} {t("cloudyScenesEnd")}
                 </>
               ) : (
                 <>
-                  Ainda não há leituras Sentinel-2 para esta propriedade. Clique em{" "}
-                  <strong>Atualizar</strong> para buscar os dados de satélite.
+                  {t("noSatelliteReading")} {language === "pt" ? "Clique em " : "Click "}
+                  <strong>{t("refresh")}</strong>{" "}
+                  {t("clickRefresh")}
                 </>
               )}
             </div>
@@ -241,7 +263,7 @@ export function ExecutiveDashboard({
             <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-1">
               <p className="flex items-center gap-1.5 text-[11px] font-medium text-slate-400">
                 <MapPinIcon className="h-4 w-4 text-emerald-400" aria-hidden="true" />
-                Área Monitorada
+                {t("monitoredArea")}
               </p>
               <p className="text-xl font-bold text-white">
                 {formatArea(data.monitored_area_ha, areaUnit)}
@@ -251,7 +273,7 @@ export function ExecutiveDashboard({
             <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-1">
               <p className="flex items-center gap-1.5 text-[11px] font-medium text-slate-400">
                 <FireIcon className="h-4 w-4 text-amber-400" aria-hidden="true" />
-                Risco de Incêndio
+                {t("fireRisk")}
               </p>
               {data.last_valid_observation_at && data.biomass_variation_pct !== null ? (
                 <span
@@ -259,12 +281,12 @@ export function ExecutiveDashboard({
                     RISK_STYLES[data.fire_risk_level] ?? RISK_STYLES.Baixo
                   }`}
                 >
-                  {data.fire_risk_level}
+                  {translateRisk(data.fire_risk_level, language)}
                 </span>
               ) : (
                 <>
                   <p className="text-xl font-bold text-slate-500">—</p>
-                  <p className="text-[10px] text-slate-500">Aguardando coleta Sentinel-2</p>
+                  <p className="text-[10px] text-slate-500">{t("waitingCollection")}</p>
                 </>
               )}
             </div>
@@ -272,14 +294,14 @@ export function ExecutiveDashboard({
             <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-1">
               <p className="flex items-center gap-1.5 text-[11px] font-medium text-slate-400">
                 <ExclamationTriangleIcon className="h-4 w-4 text-rose-400" aria-hidden="true" />
-                Talhões Críticos
+                {t("criticalPlots")}
               </p>
               {data.last_valid_observation_at && data.biomass_variation_pct !== null ? (
                 <p className="text-xl font-bold text-white">{data.critical_plots_count}</p>
               ) : (
                 <>
                   <p className="text-xl font-bold text-slate-500">—</p>
-                  <p className="text-[10px] text-slate-500">Aguardando coleta Sentinel-2</p>
+                  <p className="text-[10px] text-slate-500">{t("waitingCollection")}</p>
                 </>
               )}
             </div>
@@ -287,7 +309,7 @@ export function ExecutiveDashboard({
             <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-1">
               <p className="flex items-center gap-1.5 text-[11px] font-medium text-slate-400">
                 <ChartBarIcon className="h-4 w-4 text-orange-400" aria-hidden="true" />
-                Perda de Vigor
+                {t("vigorLoss")}
               </p>
               {data.last_valid_observation_at && data.biomass_variation_pct !== null ? (
                 <p className="text-xl font-bold text-white">
@@ -296,7 +318,7 @@ export function ExecutiveDashboard({
               ) : (
                 <>
                   <p className="text-xl font-bold text-slate-500">—</p>
-                  <p className="text-[10px] text-slate-500">Aguardando coleta Sentinel-2</p>
+                  <p className="text-[10px] text-slate-500">{t("waitingCollection")}</p>
                 </>
               )}
             </div>
@@ -304,7 +326,7 @@ export function ExecutiveDashboard({
             <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-1">
               <p className="flex items-center gap-1.5 text-[11px] font-medium text-slate-400">
                 <ArrowTrendingUpIcon className="h-4 w-4 text-sky-400" aria-hidden="true" />
-                Biomassa (% mês)
+                {t("biomass")}
               </p>
               {data.last_valid_observation_at && data.biomass_variation_pct !== null ? (
                 <>
@@ -312,12 +334,16 @@ export function ExecutiveDashboard({
                     {data.biomass_variation_pct >= 0 ? "+" : ""}
                     {data.biomass_variation_pct.toFixed(1)}%
                   </p>
-                  <p className="text-[10px] text-slate-500">{data.biomass_note}</p>
+                  <p className="text-[10px] text-slate-500">
+                    {language === "en"
+                      ? "Relative estimate based on Sentinel-2 spectral variation"
+                      : data.biomass_note}
+                  </p>
                 </>
               ) : (
                 <>
                   <p className="text-xl font-bold text-slate-500">—</p>
-                  <p className="text-[10px] text-slate-500">Aguardando coleta Sentinel-2</p>
+                  <p className="text-[10px] text-slate-500">{t("waitingCollection")}</p>
                 </>
               )}
             </div>
@@ -326,11 +352,11 @@ export function ExecutiveDashboard({
           <div className="grid gap-6 lg:grid-cols-2">
             <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-3">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                Evolução Mensal (NDVI Médio)
+                {t("monthlyEvolution")}
               </h3>
               {data.monthly_evolution.length === 0 ? (
                 <p className="text-xs text-slate-500">
-                  Sem série mensal disponível até o momento.
+                  {t("noEvolution")}
                 </p>
               ) : (
                 <div className="space-y-2">
@@ -366,11 +392,11 @@ export function ExecutiveDashboard({
 
             <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-3">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                Alertas e Inspeção Priorizada
+                {t("alertsInspection")}
               </h3>
               {data.alerts.length === 0 ? (
                 <p className="text-xs text-slate-500">
-                  Nenhum alerta de queda de vigor registrado para esta propriedade.
+                  {t("noAlert")}
                 </p>
               ) : (
                 <div className="space-y-2 max-h-64 overflow-y-auto">
@@ -387,10 +413,10 @@ export function ExecutiveDashboard({
                               : "bg-amber-500/20 text-amber-300"
                           }`}
                         >
-                          {alert.severity}
+                          {translateSeverity(alert.severity, language)}
                         </span>
                         <select
-                          aria-label={`Status do alerta ${alert.id}`}
+                          aria-label={`${t("alertStatusLabel")} ${alert.id}`}
                           disabled={updatingAlertId === alert.id}
                           value={alert.status}
                           onChange={(e) =>
@@ -401,9 +427,9 @@ export function ExecutiveDashboard({
                           }
                           className="rounded border border-slate-700 bg-slate-950 px-2 py-0.5 text-[11px] text-slate-200"
                         >
-                          <option value="Novo">Novo</option>
-                          <option value="Inspeção Agendada">Inspeção Agendada</option>
-                          <option value="Resolvido">Resolvido</option>
+                          <option value="Novo">{t("newAlert")}</option>
+                          <option value="Inspeção Agendada">{t("scheduledAlert")}</option>
+                          <option value="Resolvido">{t("resolvedAlert")}</option>
                         </select>
                       </div>
                       <p className="text-slate-200">{alert.message}</p>
@@ -418,27 +444,27 @@ export function ExecutiveDashboard({
             <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-300">
-                  Síntese Executiva
+                  {t("executiveSummary")}
                 </h3>
                 <span className="rounded-full border border-slate-700 px-2 py-0.5 text-[10px] text-slate-400">
-                  {summary.generated_by === "llm" ? "IA Grounded" : "Determinístico"}
+                  {summary.generated_by === "llm" ? t("aiGrounded") : t("deterministic")}
                 </span>
               </div>
               <div className="grid gap-3 md:grid-cols-3 text-xs">
                 <div className="space-y-1">
-                  <p className="font-semibold text-emerald-300">Resumo Executivo</p>
+                  <p className="font-semibold text-emerald-300">{t("executiveSummary")}</p>
                   <p className="text-slate-300 leading-relaxed text-justify">
                     {summary.resumo_executivo}
                   </p>
                 </div>
                 <div className="space-y-1">
-                  <p className="font-semibold text-amber-300">Áreas Críticas</p>
+                  <p className="font-semibold text-amber-300">{t("criticalAreas")}</p>
                   <p className="text-slate-300 leading-relaxed text-justify">
                     {summary.areas_criticas}
                   </p>
                 </div>
                 <div className="space-y-1">
-                  <p className="font-semibold text-sky-300">Recomendações</p>
+                  <p className="font-semibold text-sky-300">{t("recommendations")}</p>
                   <p className="text-slate-300 leading-relaxed text-justify">
                     {summary.recomendacoes}
                   </p>

@@ -1,3 +1,4 @@
+import re
 from dataclasses import dataclass
 from typing import Literal
 
@@ -49,3 +50,35 @@ def evaluate_vigor_drop_alert(
         days_window=days_window,
         message=message,
     )
+
+
+def format_vigor_alert_message(
+    plot_name: str,
+    drop_pct: float,
+    days_window: int,
+    language: Literal["pt", "en"],
+) -> str:
+    drop = str(int(drop_pct)) if float(drop_pct).is_integer() else f"{drop_pct:.1f}"
+    if language == "en":
+        return (
+            f"{plot_name} showed a {drop}% drop in vegetative vigor "
+            f"over the last {days_window} days"
+        )
+    return (
+        f"{plot_name} apresentou queda de {drop}% no vigor vegetativo "
+        f"nos últimos {days_window} dias"
+    )
+
+
+def translate_vigor_alert_message(
+    message: str,
+    drop_pct: float,
+    days_window: int,
+    language: Literal["pt", "en"],
+) -> str:
+    if language == "pt" or " showed " in message or " drop " in message:
+        return message
+
+    match = re.match(r"^(.+?) apresentou queda de ", message)
+    plot_name = match.group(1).strip() if match else "The plot"
+    return format_vigor_alert_message(plot_name, drop_pct, days_window, language)

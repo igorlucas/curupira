@@ -26,10 +26,12 @@ import {
 } from "./services/apiClient";
 import type { HealthResponse, Plot, Property } from "./types/api";
 import type { AreaUnit } from "./utils/geo";
+import { I18nProvider, useI18n } from "./i18n/I18nContext";
 
 const TOKEN_STORAGE_KEY = "curupira_access_token";
 
-export function App() {
+function AppContent() {
+  const { language, setLanguage } = useI18n();
   const [token, setToken] = useState<string | null>(() =>
     localStorage.getItem(TOKEN_STORAGE_KEY),
   );
@@ -172,6 +174,14 @@ export function App() {
     }
     return (
       <main className="min-h-screen bg-slate-950 text-slate-100 flex flex-col items-center justify-center p-6 gap-4">
+        <button
+          type="button"
+          aria-label="Change language"
+          onClick={() => setLanguage(language === "pt" ? "en" : "pt")}
+          className="absolute right-6 top-6 rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-200 hover:border-emerald-500"
+        >
+          {language === "pt" ? "PT | EN" : "EN | PT"}
+        </button>
         <div className="w-full max-w-md">
           <button
             type="button"
@@ -205,6 +215,14 @@ export function App() {
           </span>
         </div>
         <div className="flex items-center gap-4 text-xs">
+          <button
+            type="button"
+            aria-label="Change language"
+            onClick={() => setLanguage(language === "pt" ? "en" : "pt")}
+            className="rounded-lg border border-slate-700 px-2 py-1 text-slate-200 hover:border-emerald-500"
+          >
+            {language === "pt" ? "PT" : "EN"} | {language === "pt" ? "EN" : "PT"}
+          </button>
           <label className="flex items-center gap-1.5 text-slate-400">
             Unidade:
             <select
@@ -398,6 +416,14 @@ export function App() {
       </main>
       {showHelp && <UserManualModal onClose={() => setShowHelp(false)} />}
     </div>
+  );
+}
+
+export function App() {
+  return (
+    <I18nProvider>
+      <AppContent />
+    </I18nProvider>
   );
 }
 

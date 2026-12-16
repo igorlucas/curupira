@@ -53,6 +53,10 @@ class ExecutiveReportSections:
 class ExecutiveTextGeneratorPort(Protocol):
     """Porta de geração de texto executivo com grounding estrito nos dados."""
 
-    def generate(self, data: ExecutiveReportInput) -> ExecutiveReportSections:
+    def generate(
+        self,
+        data: ExecutiveReportInput,
+        language: Literal["pt", "en"] = "pt",
+    ) -> ExecutiveReportSections:
         """Gera os 3 blocos executivos a partir das métricas calculadas."""
         ...
