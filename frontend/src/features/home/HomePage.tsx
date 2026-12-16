@@ -8,6 +8,7 @@ import {
   Squares2X2Icon,
 } from "@heroicons/react/24/outline";
 import type { HealthResponse } from "../../types/api";
+import { useI18n } from "../../i18n/I18nContext";
 
 interface HomePageProps {
   health: HealthResponse | null;
@@ -16,6 +17,7 @@ interface HomePageProps {
 }
 
 export function HomePage({ health, onEnter, onOpenHelp }: HomePageProps) {
+  const { language, setLanguage } = useI18n();
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
       <header className="border-b border-slate-800/80 px-6 py-4">
@@ -27,6 +29,14 @@ export function HomePage({ health, onEnter, onOpenHelp }: HomePageProps) {
             <span className="font-semibold tracking-tight text-white">Curupira</span>
           </div>
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              aria-label="Change language"
+              onClick={() => setLanguage(language === "pt" ? "en" : "pt")}
+              className="rounded-lg border border-slate-700 px-2.5 py-1.5 text-xs text-slate-200 hover:border-emerald-500"
+            >
+              {language === "pt" ? "PT | EN" : "EN | PT"}
+            </button>
             <button
               type="button"
               onClick={onOpenHelp}

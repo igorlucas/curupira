@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { vi } from "vitest";
 import { App } from "./App";
 import * as apiClient from "./services/apiClient";
@@ -63,6 +63,27 @@ describe("App", () => {
     await waitFor(() => {
       expect(screen.getByText(/Silvicultura Inteligente/i)).toBeInTheDocument();
       expect(screen.getByText("Propriedades")).toBeInTheDocument();
+    });
+  });
+
+  it("permite alternar idioma e persiste a preferência", async () => {
+    localStorage.setItem("curupira_language", "pt");
+    vi.spyOn(apiClient, "fetchApiHealth").mockResolvedValue({
+      status: "ok",
+      service: "curupira-api",
+      environment: "test",
+      database: { connected: true, postgis_enabled: true, detail: null },
+      checked_at: "2026-12-06T00:00:00Z",
+    });
+
+    render(<App />);
+
+    const switcher = screen.getByRole("button", { name: "Change language" });
+    fireEvent.click(switcher);
+
+    await waitFor(() => {
+      expect(localStorage.getItem("curupira_language")).toBe("en");
+      expect(document.documentElement.lang).toBe("en");
     });
   });
 });

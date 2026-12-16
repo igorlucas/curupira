@@ -10,6 +10,12 @@ import type {
 } from "../types/api";
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000";
+const LANGUAGE_STORAGE_KEY = "curupira_language";
+
+function currentLanguage(): "pt" | "en" {
+  const saved = localStorage.getItem(LANGUAGE_STORAGE_KEY);
+  return saved === "en" ? "en" : "pt";
+}
 
 export class ApiError extends Error {
   status: number;
@@ -33,6 +39,7 @@ async function requestJson<T>(
   if (token) {
     headers.set("Authorization", `Bearer ${token}`);
   }
+  headers.set("Accept-Language", currentLanguage());
 
   const response = await fetch(`${API_BASE_URL}${path}`, { ...options, headers });
   if (!response.ok) {
@@ -167,16 +174,25 @@ export function fetchPropertyExecutiveSummary(
   token: string,
   propertyId: string,
 ): Promise<ExecutiveSummaryResponse> {
-  return requestJson(`/api/v1/properties/${propertyId}/executive-summary`, {}, token);
+  const language = currentLanguage();
+  return requestJson(
+    `/api/v1/properties/${propertyId}/executive-summary?lang=${language}`,
+    {},
+    token,
+  );
 }
 
 export async function downloadPropertyPdfReport(
   token: string,
   propertyId: string,
 ): Promise<void> {
-  const response = await fetch(`${API_BASE_URL}/api/v1/properties/${propertyId}/reports/pdf`, {
+  const language = currentLanguage();
+  const response = await fetch(`${API_BASE_URL}/api/v1/properties/${propertyId}/reports/pdf?lang=${language}`, {
     method: "POST",
-    headers: { Authorization: `Bearer ${token}` },
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Accept-Language": language,
+    },
   });
   if (!response.ok) {
     throw new ApiError("Falha ao gerar relatório PDF.", response.status);
@@ -320,7 +336,12 @@ export function fetchPropertyDashboard(
   token: string,
   propertyId: string,
 ): Promise<import("../types/api").PropertyDashboardResponse> {
-  return requestJson(`/api/v1/properties/${propertyId}/dashboard`, {}, token);
+  const language = currentLanguage();
+  return requestJson(
+    `/api/v1/properties/${propertyId}/dashboard?lang=${language}`,
+    {},
+    token,
+  );
 }
 
 export function updateAlertStatus(

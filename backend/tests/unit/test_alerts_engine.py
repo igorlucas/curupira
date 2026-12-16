@@ -1,6 +1,9 @@
 import pytest
 
-from app.domain.satellite.alerts import evaluate_vigor_drop_alert
+from app.domain.satellite.alerts import (
+    evaluate_vigor_drop_alert,
+    translate_vigor_alert_message,
+)
 
 
 def test_cloudy_skipped_reading_never_triggers_alert() -> None:
@@ -49,6 +52,18 @@ def test_critical_drop_15_percent_or_more_returns_critica_with_expected_message(
     assert alert.severity == "CRÍTICA"
     assert alert.message == (
         "Talhão 7 apresentou queda de 18% no vigor vegetativo nos últimos 20 dias"
+    )
+
+
+def test_alert_message_is_translated_to_english() -> None:
+    message = translate_vigor_alert_message(
+        "Talhão 7 apresentou queda de 18% no vigor vegetativo nos últimos 20 dias",
+        drop_pct=18.0,
+        days_window=20,
+        language="en",
+    )
+    assert message == (
+        "Talhão 7 showed a 18% drop in vegetative vigor over the last 20 days"
     )
 
 

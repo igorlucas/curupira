@@ -1,10 +1,10 @@
 import unicodedata
 from datetime import UTC, datetime
-from typing import Annotated
+from typing import Annotated, Literal
 from urllib.parse import quote
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response, status
 from geoalchemy2.shape import to_shape
 from pydantic import BaseModel
 from shapely.geometry import mapping
@@ -15,6 +15,10 @@ from app.application.ports.executive_text_port import (
     ExecutiveAlertSummary,
     ExecutiveMonthlyPoint,
     ExecutiveReportInput,
+)
+from app.domain.satellite.alerts import (
+    format_vigor_alert_message,
+    translate_vigor_alert_message,
 )
 from app.domain.satellite.cloud_mask import is_observation_stale
 from app.domain.satellite.indices import compute_monthly_evolution
@@ -74,7 +78,10 @@ def get_property_dashboard(
     property_id: UUID,
     user_id: Annotated[UUID, Depends(get_current_user_id)],
     db: Annotated[Session, Depends(get_db_session)],
+    lang: Annotated[Literal["pt", "en"] | None, Query()] = None,
+    accept_language: Annotated[str | None, Header(alias="Accept-Language")] = None,
 ) -> PropertyDashboardResponse:
+    language = resolve_executive_language(lang, accept_language)
     prop = (
         db.execute(
             select(PropertyModel).where(
@@ -124,6 +131,7 @@ def get_property_dashboard(
         .scalars()
         .all()
     )
+    plot_names = {plot.id: plot.name for plot in plots}
 
     active_critical_plot_ids = {
         a.plot_id for a in alert_rows if a.severity == "CRÍTICA" and a.status != "Resolvido"
@@ -227,7 +235,19 @@ def get_property_dashboard(
                 status=a.status,
                 drop_pct=a.drop_pct,
                 days_window=a.days_window,
-                message=a.message,
+                message=format_vigor_alert_message(
+                    plot_names.get(a.plot_id, "Talhão"),
+                    a.drop_pct,
+                    a.days_window,
+                    language,
+                )
+                if a.message and language == "en"
+                else translate_vigor_alert_message(
+                    a.message,
+                    a.drop_pct,
+                    a.days_window,
+                    language,
+                ),
                 created_at=a.created_at,
                 updated_at=a.updated_at,
             )
@@ -355,6 +375,48 @@ class ExecutiveSummaryResponse(BaseModel):
     areas_criticas: str
     recomendacoes: str
     generated_by: str
+    language: Literal["pt", "en"]
+
+
+def resolve_executive_language(
+    lang: Literal["pt", "en"] | None,
+    accept_language: str | None,
+) -> Literal["pt", "en"]:
+    if lang in {"pt", "en"}:
+        return lang
+
+    preferences: list[tuple[float, int, str]] = []
+    if accept_language:
+        for index, item in enumerate(accept_language.split(",")):
+            parts = [part.strip() for part in item.split(";")]
+            tag = parts[0].lower()
+            if not tag:
+                continue
+
+            quality = 1.0
+            for parameter in parts[1:]:
+                if not parameter.lower().startswith("q="):
+                    continue
+                try:
+                    quality = float(parameter[2:].strip())
+                except ValueError:
+                    quality = 0.0
+                break
+
+            if not 0.0 <= quality <= 1.0:
+                quality = 0.0
+            if quality > 0:
+                preferences.append((quality, index, tag))
+
+    preferences.sort(key=lambda preference: (-preference[0], preference[1]))
+    for _, _, tag in preferences:
+        if tag == "*" or tag.startswith("en") or tag.startswith("pt"):
+            if tag.startswith("en"):
+                return "en"
+            if tag.startswith("pt"):
+                return "pt"
+            return "pt"
+    return "pt"
 
 
 @router.get(
@@ -365,8 +427,17 @@ def get_property_executive_summary(
     property_id: UUID,
     user_id: Annotated[UUID, Depends(get_current_user_id)],
     db: Annotated[Session, Depends(get_db_session)],
+    lang: Annotated[Literal["pt", "en"] | None, Query()] = None,
+    accept_language: Annotated[str | None, Header(alias="Accept-Language")] = None,
 ) -> ExecutiveSummaryResponse:
-    dashboard = get_property_dashboard(property_id=property_id, user_id=user_id, db=db)
+    language = resolve_executive_language(lang, accept_language)
+    dashboard = get_property_dashboard(
+        property_id=property_id,
+        user_id=user_id,
+        db=db,
+        lang=language,
+        accept_language=None,
+    )
     settings = get_settings()
     generator = LLMExecutiveTextAdapter(
         api_key=settings.llm_api_key,
@@ -404,7 +475,8 @@ def get_property_executive_summary(
                 for a in dashboard.alerts
                 if a.status != "Resolvido"
             ),
-        )
+        ),
+        language,
     )
     return ExecutiveSummaryResponse(
         property_id=dashboard.property_id,
@@ -412,6 +484,7 @@ def get_property_executive_summary(
         areas_criticas=sections.areas_criticas,
         recomendacoes=sections.recomendacoes,
         generated_by=sections.generated_by,
+        language=language,
     )
 
 
@@ -420,8 +493,17 @@ def export_property_pdf_report(
     property_id: UUID,
     user_id: Annotated[UUID, Depends(get_current_user_id)],
     db: Annotated[Session, Depends(get_db_session)],
+    lang: Annotated[Literal["pt", "en"] | None, Query()] = None,
+    accept_language: Annotated[str | None, Header(alias="Accept-Language")] = None,
 ) -> Response:
-    dashboard = get_property_dashboard(property_id=property_id, user_id=user_id, db=db)
+    language = resolve_executive_language(lang, accept_language)
+    dashboard = get_property_dashboard(
+        property_id=property_id,
+        user_id=user_id,
+        db=db,
+        lang=language,
+        accept_language=None,
+    )
     settings = get_settings()
     generator = LLMExecutiveTextAdapter(
         api_key=settings.llm_api_key,
@@ -459,7 +541,8 @@ def export_property_pdf_report(
                 )
                 for a in active_alerts
             ),
-        )
+        ),
+        language,
     )
     now = datetime.now(UTC)
     ascii_name = (
@@ -471,7 +554,8 @@ def export_property_pdf_report(
         ch if ch.isascii() and (ch.isalnum() or ch in ("-", "_")) else "_"
         for ch in ascii_name
     ).strip("_") or "propriedade"
-    filename = f"relatorio-curupira-{safe_name}-{now.strftime('%Y%m%d')}.pdf"
+    report_prefix = "executive-report-curupira" if language == "en" else "relatorio-curupira"
+    filename = f"{report_prefix}-{safe_name}-{now.strftime('%Y%m%d')}.pdf"
 
     pdf_bytes = WeasyPrintPDFAdapter().generate_pdf(
         ExecutivePdfReportData(
@@ -496,6 +580,7 @@ def export_property_pdf_report(
                 for a in active_alerts
             ),
             generated_at=now,
+            language=language,
         )
     )
 

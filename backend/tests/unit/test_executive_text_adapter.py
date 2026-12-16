@@ -75,6 +75,39 @@ def test_llm_adapter_uses_deterministic_fallback_when_no_api_key() -> None:
     assert result.recomendacoes
 
 
+def test_llm_adapter_generates_deterministic_english_summary() -> None:
+    adapter = LLMExecutiveTextAdapter(api_key=None)
+    result = adapter.generate(_sample_input(), language="en")
+
+    assert result.generated_by == "fallback"
+    assert "The property has" in result.resumo_executivo
+    assert "critical plot" in result.areas_criticas
+    assert "field inspections" in result.recomendacoes
+    assert "Moderate" in result.resumo_executivo
+    assert "Moderado" not in result.resumo_executivo
+
+
+def test_build_grounded_payload_uses_english_domain_values() -> None:
+    payload = build_grounded_payload(_sample_input(), language="en")
+
+    assert payload["fire_risk_level"] == "Moderate"
+    assert payload["alerts"][0]["severity"] == "CRITICAL"
+    assert payload["alerts"][0]["status"] == "New"
+
+
+def test_scheduled_alert_status_is_translated_to_english() -> None:
+    from app.infrastructure.ai.executive_text_adapter import translate_alert_status
+
+    assert translate_alert_status("Inspeção Agendada", "en") == "Inspection Scheduled"
+
+
+def test_accept_language_honors_quality_values() -> None:
+    from app.presentation.api.v1.dashboard import resolve_executive_language
+
+    assert resolve_executive_language(None, "pt;q=0.5, en;q=1.0") == "en"
+    assert resolve_executive_language(None, "en;q=0.3, pt-BR;q=0.8") == "pt"
+
+
 def test_llm_adapter_returns_llm_sections_on_success() -> None:
     adapter = LLMExecutiveTextAdapter(api_key="test-key")
     mock_response = {
@@ -88,6 +121,36 @@ def test_llm_adapter_returns_llm_sections_on_success() -> None:
 
     assert result.generated_by == "llm"
     assert "Moderado" in result.resumo_executivo
+
+
+def test_llm_adapter_accepts_grounded_english_sections() -> None:
+    adapter = LLMExecutiveTextAdapter(api_key="test-key")
+    mock_response = {
+        "resumo_executivo": "The 134223.84 ha property has Moderate fire risk (score 30).",
+        "areas_criticas": "One 1 critical plot was identified.",
+        "recomendacoes": "Perform a field inspection.",
+    }
+
+    with patch.object(adapter, "_call_llm", return_value=mock_response):
+        result = adapter.generate(_sample_input(), language="en")
+
+    assert result.generated_by == "llm"
+    assert "Moderate" in result.resumo_executivo
+
+
+def test_llm_adapter_rejects_contradictory_reversed_english_fire_risk() -> None:
+    adapter = LLMExecutiveTextAdapter(api_key="test-key")
+    mock_response = {
+        "resumo_executivo": "The 134223.84 ha property has Moderate and High fire risk (score 30).",
+        "areas_criticas": "One 1 critical plot was identified.",
+        "recomendacoes": "Perform a field inspection.",
+    }
+
+    with patch.object(adapter, "_call_llm", return_value=mock_response):
+        result = adapter.generate(_sample_input(), language="en")
+
+    assert result.generated_by == "fallback"
+    assert "Moderate" in result.resumo_executivo
 
 
 def test_llm_adapter_falls_back_on_timeout_or_network_error() -> None:
