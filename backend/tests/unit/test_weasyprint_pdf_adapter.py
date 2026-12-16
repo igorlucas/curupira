@@ -73,7 +73,10 @@ def test_render_html_localizes_english_metadata_and_values() -> None:
                     status="Inspeção Agendada",
                     drop_pct=18.5,
                     days_window=15,
-                    message="Talhão A apresentou queda de 18% no vigor vegetativo nos últimos 15 dias",
+                    message=(
+                        "Talhão A apresentou queda de 18% no vigor vegetativo "
+                        "nos últimos 15 dias"
+                    ),
                 ),
             ),
             language="en",

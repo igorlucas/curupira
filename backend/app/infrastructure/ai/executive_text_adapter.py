@@ -186,7 +186,11 @@ class DeterministicExecutiveTextGenerator(ExecutiveTextGeneratorPort):
             if data.last_valid_observation_at
             else "no clean Sentinel-2 reading recorded yet"
         )
-        stale_note = " (stale by more than 20 days due to clouds or no collection)" if data.is_stale else ""
+        stale_note = (
+            " (stale by more than 20 days due to clouds or no collection)"
+            if data.is_stale
+            else ""
+        )
         if not data.last_valid_observation_at:
             resumo = (
                 f"The monitored property has {data.monitored_area_ha:,.2f} ha "
@@ -280,7 +284,8 @@ class LLMExecutiveTextAdapter(ExecutiveTextGeneratorPort):
         if language == "en":
             return (
                 "You are a forestry analyst. Write 3 concise blocks in English "
-                "using EXCLUSIVELY the numbers and values in the JSON below, without inventing data:\n"
+                "using EXCLUSIVELY the numbers and values in the JSON below, "
+                "without inventing data:\n"
                 "1. resumo_executivo\n"
                 "2. areas_criticas\n"
                 "3. recomendacoes\n\n"

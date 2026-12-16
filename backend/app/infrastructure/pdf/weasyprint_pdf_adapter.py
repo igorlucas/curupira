@@ -5,8 +5,8 @@ from html import escape
 from app.application.ports.executive_text_port import ExecutiveReportSections
 from app.domain.satellite.alerts import translate_vigor_alert_message
 from app.infrastructure.ai.executive_text_adapter import (
-    translate_alert_status,
     translate_alert_severity,
+    translate_alert_status,
     translate_fire_risk_level,
 )
 
@@ -80,16 +80,32 @@ class WeasyPrintPDFAdapter:
             if data.sections.generated_by == "llm"
             else ("Deterministic" if is_en else "Determinístico")
         )
+        generated_format = "%m/%d/%Y %H:%M UTC" if is_en else "%d/%m/%Y %H:%M UTC"
+        fire_risk_label = translate_fire_risk_level(
+            data.fire_risk_level,
+            data.language,
+        )
+        footer_source = (
+            "Sentinel-2 spectral data (Copernicus)"
+            if is_en
+            else "Dados espectrais Sentinel-2 (Copernicus)"
+        )
 
         alerts_rows = ""
         if data.alerts:
             for a in data.alerts:
+                translated_message = translate_vigor_alert_message(
+                    a.message,
+                    a.drop_pct,
+                    a.days_window,
+                    data.language,
+                )
                 alerts_rows += (
                     "<tr>"
                     f"<td>{escape(translate_alert_severity(a.severity, data.language))}</td>"
                     f"<td>{escape(translate_alert_status(a.status, data.language))}</td>"
                     f"<td>-{a.drop_pct:.1f}% ({a.days_window}d)</td>"
-                    f"<td>{escape(translate_vigor_alert_message(a.message, a.drop_pct, a.days_window, data.language))}</td>"
+                    f"<td>{escape(translated_message)}</td>"
                     "</tr>"
                 )
         else:
@@ -167,7 +183,7 @@ class WeasyPrintPDFAdapter:
   <header>
     <h1>{text["title"]} — {escape(data.property_name)}</h1>
     <div class="meta">
-      {text["generated"]}{": " if is_en else " em "}{generated_at.strftime("%m/%d/%Y %H:%M UTC" if is_en else "%d/%m/%Y %H:%M UTC")} &bull;
+      {text["generated"]}{": " if is_en else " em "}{generated_at.strftime(generated_format)} &bull;
       {text["last"]}: <strong>{escape(obs_str)}</strong> &bull;
       {stale_badge}
     </div>
@@ -180,7 +196,7 @@ class WeasyPrintPDFAdapter:
     </div>
     <div class="kpi">
       <div class="kpi-label">{text["fire"]}</div>
-      <div class="kpi-value">{escape(translate_fire_risk_level(data.fire_risk_level, data.language))} ({score_str})</div>
+      <div class="kpi-value">{escape(fire_risk_label)} ({score_str})</div>
     </div>
     <div class="kpi">
       <div class="kpi-label">{text["critical"]}</div>
@@ -220,7 +236,7 @@ class WeasyPrintPDFAdapter:
   <p>{escape(data.sections.recomendacoes)}</p>
 
   <footer>
-    Curupira &mdash; {text["footer"]} &bull; {"Sentinel-2 spectral data (Copernicus)" if is_en else "Dados espectrais Sentinel-2 (Copernicus)"}
+    Curupira &mdash; {text["footer"]} &bull; {footer_source}
   </footer>
 </body>
 </html>"""
