@@ -64,7 +64,7 @@ export function ExecutiveDashboard({
   areaUnit,
   onUnauthorized,
 }: ExecutiveDashboardProps) {
-  const { language, t } = useI18n();
+  const { language, t, localize: l } = useI18n();
   const [data, setData] = useState<PropertyDashboardResponse | null>(null);
   const [summary, setSummary] = useState<ExecutiveSummaryResponse | null>(null);
   const [loading, setLoading] = useState(false);
@@ -114,7 +114,7 @@ export function ExecutiveDashboard({
           onUnauthorized();
           return;
         }
-        setError(err instanceof Error ? err.message : "Erro ao carregar dashboard.");
+        setError(err instanceof Error ? err.message : l("Erro ao carregar dashboard.", "Failed to load dashboard."));
       } finally {
         if (requestSeqRef.current === seq && propertyIdRef.current === targetPropertyId) {
           setLoading(false);
@@ -144,7 +144,7 @@ export function ExecutiveDashboard({
         onUnauthorized();
         return;
       }
-      setError(err instanceof Error ? err.message : "Erro ao atualizar alerta.");
+      setError(err instanceof Error ? err.message : l("Erro ao atualizar alerta.", "Failed to update alert."));
     } finally {
       setUpdatingAlertId(null);
     }
@@ -161,7 +161,7 @@ export function ExecutiveDashboard({
         onUnauthorized();
         return;
       }
-      setError(err instanceof Error ? err.message : "Erro ao gerar relatório PDF.");
+      setError(err instanceof Error ? err.message : l("Erro ao gerar relatório PDF.", "Failed to generate PDF report."));
     } finally {
       setDownloadingPdf(false);
     }
@@ -204,7 +204,7 @@ export function ExecutiveDashboard({
             type="button"
             onClick={() => void handleDownloadPdf()}
             disabled={downloadingPdf || loading}
-            title="Gerar e baixar Relatório Executivo em PDF"
+            title={l("Gerar e baixar Relatório Executivo em PDF", "Generate and download the Executive PDF Report")}
             className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs transition-colors ${
               downloadingPdf
                 ? "border-sky-500/50 bg-sky-500/10 text-sky-300 cursor-wait"
@@ -218,8 +218,8 @@ export function ExecutiveDashboard({
             type="button"
             onClick={() => void loadDashboard(true)}
             disabled={loading}
-            title="Sincronizar satélite e atualizar indicadores"
-            aria-label="Atualizar indicadores"
+            title={l("Sincronizar satélite e atualizar indicadores", "Sync satellite data and refresh indicators")}
+            aria-label={l("Atualizar indicadores", "Refresh indicators")}
             className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs transition-colors ${
               loading
                 ? "border-emerald-500/50 bg-emerald-500/10 text-emerald-300 cursor-wait"
@@ -266,7 +266,11 @@ export function ExecutiveDashboard({
                 {t("monitoredArea")}
               </p>
               <p className="text-xl font-bold text-white">
-                {formatArea(data.monitored_area_ha, areaUnit)}
+                {formatArea(
+                  data.monitored_area_ha,
+                  areaUnit,
+                  language === "pt" ? "pt-BR" : "en-US",
+                )}
               </p>
             </div>
 
@@ -313,7 +317,11 @@ export function ExecutiveDashboard({
               </p>
               {data.last_valid_observation_at && data.biomass_variation_pct !== null ? (
                 <p className="text-xl font-bold text-white">
-                  {formatArea(data.vigor_loss_area_ha, areaUnit)}
+                  {formatArea(
+                    data.vigor_loss_area_ha,
+                    areaUnit,
+                    language === "pt" ? "pt-BR" : "en-US",
+                  )}
                 </p>
               ) : (
                 <>
@@ -336,7 +344,7 @@ export function ExecutiveDashboard({
                   </p>
                   <p className="text-[10px] text-slate-500">
                     {language === "en"
-                      ? "Relative estimate based on Sentinel-2 spectral variation"
+                      ? "Relative estimate based on satellite spectral variation"
                       : data.biomass_note}
                   </p>
                 </>

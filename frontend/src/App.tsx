@@ -30,8 +30,14 @@ import { I18nProvider, useI18n } from "./i18n/I18nContext";
 
 const TOKEN_STORAGE_KEY = "curupira_access_token";
 
+function healthStatusLabel(status: HealthResponse["status"], language: "pt" | "en"): string {
+  if (status === "ok") return "OK";
+  if (language === "en") return status === "degraded" ? "DEGRADED" : "UNAVAILABLE";
+  return status === "degraded" ? "DEGRADADO" : "INDISPONÍVEL";
+}
+
 function AppContent() {
-  const { language, setLanguage } = useI18n();
+  const { language, setLanguage, t, localize: l } = useI18n();
   const [token, setToken] = useState<string | null>(() =>
     localStorage.getItem(TOKEN_STORAGE_KEY),
   );
@@ -164,7 +170,6 @@ function AppContent() {
       return (
         <>
           <HomePage
-            health={health}
             onEnter={() => setShowAuth(true)}
             onOpenHelp={() => setShowHelp(true)}
           />
@@ -176,7 +181,7 @@ function AppContent() {
       <main className="min-h-screen bg-slate-950 text-slate-100 flex flex-col items-center justify-center p-6 gap-4">
         <button
           type="button"
-          aria-label="Change language"
+          aria-label={l("Alterar idioma", "Change language")}
           onClick={() => setLanguage(language === "pt" ? "en" : "pt")}
           className="absolute right-6 top-6 rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-200 hover:border-emerald-500"
         >
@@ -189,14 +194,16 @@ function AppContent() {
             className="mb-3 inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-white cursor-pointer"
           >
             <ArrowLeftIcon className="h-3.5 w-3.5" aria-hidden="true" />
-            Voltar para início
+            {l("Voltar para início", "Back to home")}
           </button>
           <AuthPanel onAuthenticated={handleAuthenticated} />
         </div>
         {health && (
           <p className="text-xs text-slate-500">
-            API {health.status.toUpperCase()} • PostGIS{" "}
-            {health.database.connected && health.database.postgis_enabled ? "Ativo" : "Inativo"}
+            API {healthStatusLabel(health.status, language)} • PostGIS{" "}
+            {health.database.connected && health.database.postgis_enabled
+              ? l("Ativo", "Active")
+              : l("Inativo", "Inactive")}
           </p>
         )}
       </main>
@@ -211,22 +218,22 @@ function AppContent() {
             <GlobeAltIcon className="h-4 w-4" aria-hidden="true" />
           </span>
           <span className="text-sm font-semibold text-white">
-            Curupira - Silvicultura Inteligente
+            {t("platformName")}
           </span>
         </div>
         <div className="flex items-center gap-4 text-xs">
           <button
             type="button"
-            aria-label="Change language"
+            aria-label={l("Alterar idioma", "Change language")}
             onClick={() => setLanguage(language === "pt" ? "en" : "pt")}
             className="rounded-lg border border-slate-700 px-2 py-1 text-slate-200 hover:border-emerald-500"
           >
             {language === "pt" ? "PT" : "EN"} | {language === "pt" ? "EN" : "PT"}
           </button>
           <label className="flex items-center gap-1.5 text-slate-400">
-            Unidade:
+            {l("Unidade:", "Units:")}
             <select
-              aria-label="Unidade de área"
+              aria-label={l("Unidade de área", "Area units")}
               value={areaUnit}
               onChange={(e) => setAreaUnit(e.target.value as AreaUnit)}
               className="rounded-md border border-slate-700 bg-slate-950 px-2 py-1 text-slate-200 focus:border-emerald-500 focus:outline-none"
@@ -238,7 +245,7 @@ function AppContent() {
           </label>
           {health && (
             <span className="text-slate-400">
-              API: <strong className="text-emerald-400">{health.status.toUpperCase()}</strong>
+              API: <strong className="text-emerald-400">{healthStatusLabel(health.status, language)}</strong>
             </span>
           )}
           <button
@@ -249,12 +256,12 @@ function AppContent() {
             {activeView === "dashboard" ? (
               <>
                 <MapIcon className="h-4 w-4" aria-hidden="true" />
-                Voltar ao Mapa
+                {l("Voltar ao Mapa", "Back to Map")}
               </>
             ) : (
               <>
                 <ChartBarSquareIcon className="h-4 w-4" aria-hidden="true" />
-                Dashboard
+                {l("Dashboard", "Dashboard")}
               </>
             )}
           </button>
@@ -266,12 +273,12 @@ function AppContent() {
             {activeView === "account" ? (
               <>
                 <MapIcon className="h-4 w-4" aria-hidden="true" />
-                Voltar ao Mapa
+                {l("Voltar ao Mapa", "Back to Map")}
               </>
             ) : (
               <>
                 <UserCircleIcon className="h-4 w-4" aria-hidden="true" />
-                Minha Conta
+                {l("Minha Conta", "My Account")}
               </>
             )}
           </button>
@@ -284,12 +291,12 @@ function AppContent() {
               {activeView === "admin" ? (
                 <>
                   <MapIcon className="h-4 w-4" aria-hidden="true" />
-                  Voltar ao Mapa
+                  {l("Voltar ao Mapa", "Back to Map")}
                 </>
               ) : (
                 <>
                   <ShieldCheckIcon className="h-4 w-4" aria-hidden="true" />
-                  Administração
+                  {l("Administração", "Administration")}
                 </>
               )}
             </button>
@@ -300,7 +307,7 @@ function AppContent() {
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-1.5 text-slate-200 hover:border-emerald-500 cursor-pointer"
           >
             <QuestionMarkCircleIcon className="h-4 w-4" aria-hidden="true" />
-            Ajuda
+            {l("Ajuda", "Help")}
           </button>
           <button
             type="button"
@@ -308,7 +315,7 @@ function AppContent() {
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-1.5 text-slate-200 hover:border-rose-500 hover:text-rose-300 cursor-pointer"
           >
             <ArrowRightStartOnRectangleIcon className="h-4 w-4" aria-hidden="true" />
-            Sair
+            {l("Sair", "Sign out")}
           </button>
         </div>
       </header>
@@ -407,8 +414,10 @@ function AppContent() {
               />
             ) : (
               <section className="flex-1 rounded-2xl border border-dashed border-slate-800 bg-slate-900/40 p-10 flex items-center justify-center text-sm text-slate-400">
-                Cadastre ou selecione uma propriedade ao lado para desenhar ou importar talhões no
-                mapa.
+                {l(
+                  "Cadastre ou selecione uma propriedade ao lado para desenhar ou importar talhões no mapa.",
+                  "Create or select a property to draw or import plots on the map.",
+                )}
               </section>
             )}
           </>

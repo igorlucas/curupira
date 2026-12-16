@@ -86,9 +86,9 @@ class WeasyPrintPDFAdapter:
             data.language,
         )
         footer_source = (
-            "Sentinel-2 spectral data (Copernicus)"
+            "Satellite spectral data"
             if is_en
-            else "Dados espectrais Sentinel-2 (Copernicus)"
+            else "Dados espectrais de satélite"
         )
 
         alerts_rows = ""
@@ -122,7 +122,7 @@ class WeasyPrintPDFAdapter:
         text = {
             "title": "Executive Report" if is_en else "Relatório Executivo",
             "generated": "Generated" if is_en else "Gerado",
-            "last": "Last clean Sentinel-2 reading" if is_en else "Última leitura Sentinel-2 limpa",
+            "last": "Last clean satellite reading" if is_en else "Última leitura limpa de satélite",
             "area": "Monitored Area" if is_en else "Área Monitorada",
             "fire": "Fire Risk" if is_en else "Risco de Incêndio",
             "critical": "Critical Plots" if is_en else "Talhões Críticos",
@@ -236,7 +236,7 @@ class WeasyPrintPDFAdapter:
   <p>{escape(data.sections.recomendacoes)}</p>
 
   <footer>
-    Curupira &mdash; {text["footer"]} &bull; {footer_source}
+    {text["footer"]} &bull; {footer_source}
   </footer>
 </body>
 </html>"""

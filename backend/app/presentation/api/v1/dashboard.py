@@ -166,7 +166,7 @@ def get_property_dashboard(
         fire_risk_level = "Indisponível"
         fire_risk_score: float | None = None
         biomass_variation_pct: float | None = None
-        biomass_note = "Aguardando primeira leitura Sentinel-2 válida."
+        biomass_note = "Aguardando primeira leitura válida de satélite."
     else:
         fire_result = MvpFireRiskStrategy().evaluate(
             FireRiskInput(

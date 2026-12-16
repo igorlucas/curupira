@@ -30,5 +30,6 @@ describe("geo utils", () => {
     expect(formatArea(100, "ha")).toContain("100 ha");
     expect(formatArea(100, "km2")).toContain("1 km²");
     expect(formatArea(1, "m2")).toContain("10.000 m²");
+    expect(formatArea(1000, "ha", "en-US")).toContain("1,000 ha");
   });
 });

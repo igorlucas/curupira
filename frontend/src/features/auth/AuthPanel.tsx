@@ -5,12 +5,14 @@ import {
 } from "@heroicons/react/24/outline";
 import { type FormEvent, useState } from "react";
 import { loginUser, submitAccessRequest } from "../../services/apiClient";
+import { useI18n } from "../../i18n/I18nContext";
 
 interface AuthPanelProps {
   onAuthenticated: (token: string) => void;
 }
 
 export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
+  const { localize: l } = useI18n();
   const [mode, setMode] = useState<"login" | "request">("login");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -30,7 +32,12 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
     try {
       if (mode === "request") {
         if (!lgpdConsent) {
-          setError("É necessário concordar com a Política de Privacidade para solicitar acesso.");
+          setError(
+            l(
+              "É necessário concordar com a Política de Privacidade para solicitar acesso.",
+              "You must agree to the Privacy Policy to request access.",
+            ),
+          );
           setSubmitting(false);
           return;
         }
@@ -54,7 +61,11 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
       const auth = await loginUser({ email, password });
       onAuthenticated(auth.access_token);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Falha ao processar solicitação.");
+      setError(
+        err instanceof Error
+          ? err.message
+          : l("Falha ao processar solicitação.", "Failed to process the request."),
+      );
     } finally {
       setSubmitting(false);
     }
@@ -65,23 +76,31 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
       <div className="mb-6">
         <p className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-400">
           <GlobeAltIcon className="h-4 w-4" aria-hidden="true" />
-          Curupira - Silvicultura Inteligente
+          {l("Silvicultura Inteligente", "Intelligent Forestry")}
         </p>
         <h1 className="mt-3 text-2xl font-bold text-white">
-          {mode === "login" ? "Acessar Plataforma" : "Solicitar Acesso"}
+          {mode === "login" ? l("Acessar Plataforma", "Sign in") : l("Solicitar Acesso", "Request access")}
         </h1>
         <p className="mt-1 text-sm text-slate-400">
           {mode === "login"
-            ? "Entre com suas credenciais para gerenciar propriedades e talhões."
-            : "Informe seus dados e interesse de uso. O administrador entrará em contato para liberar suas credenciais."}
+            ? l(
+                "Entre com suas credenciais para gerenciar propriedades e talhões.",
+                "Sign in to manage your properties and plots.",
+              )
+            : l(
+                "Informe seus dados e interesse de uso. O administrador entrará em contato para liberar suas credenciais.",
+                "Provide your details and intended use. An administrator will contact you to provide access.",
+              )}
         </p>
       </div>
 
       {mode === "request" && requestSent ? (
         <div className="space-y-4">
           <div className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 p-4 text-sm text-emerald-200">
-            Solicitação enviada! O administrador entrará em contato para liberar suas credenciais de
-            acesso.
+            {l(
+              "Solicitação enviada! O administrador entrará em contato para liberar suas credenciais de acesso.",
+              "Request sent! An administrator will contact you to provide your access credentials.",
+            )}
           </div>
           <button
             type="button"
@@ -91,48 +110,54 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
             }}
             className="w-full rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-500 cursor-pointer"
           >
-            Voltar para o login
+            {l("Voltar para o login", "Back to sign in")}
           </button>
         </div>
       ) : (
         <form onSubmit={handleSubmit} className="space-y-4">
           {mode === "request" && (
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">Nome completo</label>
+              <label className="block text-xs font-medium text-slate-300 mb-1">
+                {l("Nome completo", "Full name")}
+              </label>
               <input
                 type="text"
                 required
                 minLength={2}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="Ex.: Igor Silva"
+                placeholder={l("Ex.: Igor Silva", "e.g. Alex Smith")}
                 className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-emerald-500 focus:outline-none"
               />
             </div>
           )}
 
           <div>
-            <label className="block text-xs font-medium text-slate-300 mb-1">E-mail</label>
+            <label className="block text-xs font-medium text-slate-300 mb-1">
+              {l("E-mail", "Email")}
+            </label>
             <input
               type="email"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="voce@empresa.com.br"
+              placeholder={l("voce@empresa.com.br", "you@company.com")}
               className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-emerald-500 focus:outline-none"
             />
           </div>
 
           {mode === "login" ? (
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">Senha</label>
+              <label className="block text-xs font-medium text-slate-300 mb-1">
+                {l("Senha", "Password")}
+              </label>
               <input
                 type="password"
                 required
                 minLength={8}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="Mínimo 8 caracteres"
+                placeholder={l("Mínimo 8 caracteres", "At least 8 characters")}
                 className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-emerald-500 focus:outline-none"
               />
             </div>
@@ -140,33 +165,33 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
             <>
               <div>
                 <label className="block text-xs font-medium text-slate-300 mb-1">
-                  Empresa (opcional)
+                  {l("Empresa (opcional)", "Organization (optional)")}
                 </label>
                 <input
                   type="text"
                   maxLength={180}
                   value={organization}
                   onChange={(e) => setOrganization(e.target.value)}
-                  placeholder="Ex.: Fazenda Cassol"
+                  placeholder={l("Ex.: Fazenda Cassol", "e.g. Example Forest")}
                   className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-emerald-500 focus:outline-none"
                 />
               </div>
               <div>
                 <label className="block text-xs font-medium text-slate-300 mb-1">
-                  Telefone / WhatsApp (opcional)
+                  {l("Telefone / WhatsApp (opcional)", "Phone / WhatsApp (optional)")}
                 </label>
                 <input
                   type="tel"
                   maxLength={40}
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
-                  placeholder="Ex.: (69) 99999-9999"
+                  placeholder={l("Ex.: (69) 99999-9999", "e.g. +1 555 123 4567")}
                   className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-emerald-500 focus:outline-none"
                 />
               </div>
               <div>
                 <label className="block text-xs font-medium text-slate-300 mb-1">
-                  Interesse de uso
+                  {l("Interesse de uso", "Intended use")}
                 </label>
                 <textarea
                   required
@@ -175,7 +200,10 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
                   rows={3}
                   value={interest}
                   onChange={(e) => setInterest(e.target.value)}
-                  placeholder="Conte brevemente sobre sua área florestal e como pretende usar o Curupira."
+                  placeholder={l(
+                    "Conte brevemente sobre sua área florestal e como pretende usar a plataforma.",
+                    "Briefly describe your forest area and how you plan to use the platform.",
+                  )}
                   className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-emerald-500 focus:outline-none"
                 />
               </div>
@@ -187,8 +215,11 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
                   className="mt-0.5 rounded border-slate-600 bg-slate-950 text-emerald-500 focus:ring-emerald-500"
                 />
                 <span>
-                  Concordo com a Política de Privacidade e tratamento dos meus dados conforme a{" "}
-                  <strong>LGPD</strong>.
+                  {l(
+                    "Concordo com a Política de Privacidade e tratamento dos meus dados conforme a",
+                    "I agree to the Privacy Policy and the processing of my data under the",
+                  )}{" "}
+                  <strong>{l("LGPD", "Brazilian General Data Protection Law")}</strong>.
                 </span>
               </label>
             </>
@@ -211,10 +242,10 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
               <PaperAirplaneIcon className="h-4 w-4" aria-hidden="true" />
             )}
             {submitting
-              ? "Enviando..."
+              ? l("Enviando...", "Sending...")
               : mode === "login"
-                ? "Entrar"
-                : "Enviar Solicitação"}
+                ? l("Entrar", "Sign in")
+                : l("Enviar Solicitação", "Submit request")}
           </button>
         </form>
       )}
@@ -222,7 +253,7 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
       <div className="mt-5 text-center text-xs text-slate-400">
         {mode === "login" ? (
           <>
-            Não tem acesso?{" "}
+            {l("Não tem acesso?", "Don't have access?")}{" "}
             <button
               type="button"
               onClick={() => {
@@ -232,12 +263,12 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
               }}
               className="font-semibold text-emerald-400 hover:underline cursor-pointer"
             >
-              Solicitar acesso
+              {l("Solicitar acesso", "Request access")}
             </button>
           </>
         ) : (
           <>
-            Já possui credenciais?{" "}
+            {l("Já possui credenciais?", "Already have an account?")}{" "}
             <button
               type="button"
               onClick={() => {
@@ -246,7 +277,7 @@ export function AuthPanel({ onAuthenticated }: AuthPanelProps) {
               }}
               className="font-semibold text-emerald-400 hover:underline cursor-pointer"
             >
-              Fazer login
+              {l("Fazer login", "Sign in")}
             </button>
           </>
         )}

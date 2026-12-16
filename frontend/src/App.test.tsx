@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { vi } from "vitest";
 import { App } from "./App";
 import * as apiClient from "./services/apiClient";
@@ -31,6 +31,7 @@ describe("App", () => {
   });
 
   it("exibe tela de login quando usuário não está autenticado", async () => {
+    localStorage.setItem("curupira_language", "pt");
     vi.spyOn(apiClient, "fetchApiHealth").mockResolvedValue({
       status: "ok",
       service: "curupira-api",
@@ -39,16 +40,22 @@ describe("App", () => {
       checked_at: "2026-12-06T00:00:00Z",
     });
 
-    render(<App />);
+    await act(async () => {
+      render(<App />);
+    });
 
     expect(screen.getByText("Acessar Plataforma")).toBeInTheDocument();
-    await waitFor(() => {
-      expect(screen.getByText(/API OK/)).toBeInTheDocument();
-    });
+    expect(screen.getAllByText("Plataforma de Monitoramento Florestal")).toHaveLength(2);
+    expect(screen.getByText("Silvicultura Inteligente")).toBeInTheDocument();
+    expect(screen.queryByText(/Curupira|Sentinel-2/i)).not.toBeInTheDocument();
+    expect(screen.getByRole("contentinfo")).toHaveTextContent(
+      "Plataforma de Monitoramento Florestal",
+    );
   });
 
   it("exibe workspace de propriedades quando autenticado", async () => {
     localStorage.setItem("curupira_access_token", "fake-jwt-token");
+    localStorage.setItem("curupira_language", "pt");
     vi.spyOn(apiClient, "fetchApiHealth").mockResolvedValue({
       status: "ok",
       service: "curupira-api",
@@ -61,7 +68,7 @@ describe("App", () => {
     render(<App />);
 
     await waitFor(() => {
-      expect(screen.getByText(/Silvicultura Inteligente/i)).toBeInTheDocument();
+      expect(screen.getByText("Plataforma de Monitoramento Florestal")).toBeInTheDocument();
       expect(screen.getByText("Propriedades")).toBeInTheDocument();
     });
   });
@@ -78,12 +85,40 @@ describe("App", () => {
 
     render(<App />);
 
-    const switcher = screen.getByRole("button", { name: "Change language" });
+    const switcher = screen.getByRole("button", { name: "Alterar idioma" });
     fireEvent.click(switcher);
 
     await waitFor(() => {
       expect(localStorage.getItem("curupira_language")).toBe("en");
       expect(document.documentElement.lang).toBe("en");
+      expect(document.title).toBe("Forest Monitoring Platform");
+      expect(screen.getByText("Access the Platform")).toBeInTheDocument();
+      expect(screen.getByText("Help")).toBeInTheDocument();
+      expect(screen.getAllByText("Forest Monitoring Platform")).toHaveLength(2);
+      expect(
+        screen.getByText("Geospatial management of forest properties and plots"),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText(/Satellite monitoring with cloud filtering/),
+      ).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Help" }));
+    expect(screen.getByRole("heading", { name: "User Manual" })).toBeInTheDocument();
+    expect(screen.getByText("1. Properties and Boundaries")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Close manual" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Access the Platform" }));
+    expect(screen.getByRole("heading", { name: "Sign in" })).toBeInTheDocument();
+    expect(screen.getByText("Sign in to manage your properties and plots.")).toBeInTheDocument();
+    expect(screen.getByText("Password")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Change language" }));
+    await waitFor(() => {
+      expect(localStorage.getItem("curupira_language")).toBe("pt");
+      expect(document.title).toBe("Plataforma de Monitoramento Florestal");
+      expect(screen.getByRole("heading", { name: "Acessar Plataforma" })).toBeInTheDocument();
+      expect(screen.getByText("Entre com suas credenciais para gerenciar propriedades e talhões.")).toBeInTheDocument();
     });
   });
 });
