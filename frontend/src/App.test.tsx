@@ -133,7 +133,8 @@ describe("App", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Help" }));
     expect(screen.getByRole("heading", { name: "User Manual" })).toBeInTheDocument();
-    expect(screen.getByText("1. Properties and Boundaries")).toBeInTheDocument();
+    expect(screen.getByText("1. What it is for")).toBeInTheDocument();
+    expect(screen.getByText("2. How to get access")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Close manual" }));
 
     fireEvent.click(screen.getByRole("button", { name: "Access the Platform" }));

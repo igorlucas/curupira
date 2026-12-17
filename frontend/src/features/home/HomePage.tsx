@@ -1,5 +1,7 @@
 import {
   ArrowRightIcon,
+  ArrowTrendingUpIcon,
+  ChartBarIcon,
   DocumentTextIcon,
   ExclamationTriangleIcon,
   FireIcon,
@@ -201,8 +203,8 @@ export function HomePage({ onEnter, onRequestAccess, onOpenHelp }: HomePageProps
 
       <main className="flex-1 px-6 py-14">
         <div className="mx-auto max-w-6xl w-full space-y-16">
-          <section className="grid gap-10 lg:grid-cols-[1.15fr_0.85fr] items-center">
-            <div className="space-y-5">
+          <section className="space-y-8">
+            <div className="max-w-3xl space-y-5">
               <p className="text-sm font-medium text-emerald-400">{t("brandSubtitle")}</p>
               <h1 className="text-3xl sm:text-5xl font-bold tracking-tight text-white">
                 {l(
@@ -212,8 +214,8 @@ export function HomePage({ onEnter, onRequestAccess, onOpenHelp }: HomePageProps
               </h1>
               <p className="text-sm sm:text-base text-slate-400 leading-relaxed max-w-xl">
                 {l(
-                  "Monitoramento de propriedades e talhões com Sentinel-2, alertas por talhão e um PDF executivo para a decisão.",
-                  "Property and plot monitoring with Sentinel-2, alerts by plot, and an executive PDF for the decision.",
+                  "Duas telas de trabalho: o mapa da propriedade, com perímetro e talhões, e o painel executivo com os indicadores da área.",
+                  "Two working screens: the property map, with boundary and plots, and the executive dashboard with the area indicators.",
                 )}
               </p>
               <div className="flex flex-wrap gap-3 pt-1">
@@ -234,38 +236,135 @@ export function HomePage({ onEnter, onRequestAccess, onOpenHelp }: HomePageProps
               </div>
             </div>
 
-            <aside
-              aria-label={l("Painel de exemplo", "Example dashboard")}
-              className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5 space-y-4"
-            >
-              <div className="flex items-center justify-between gap-3">
-                <p className="text-sm font-semibold text-white">
-                  {l("Fazenda exemplo", "Example farm")}
-                </p>
-                <span className="rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-emerald-300">
-                  {l("Exemplo", "Example")}
-                </span>
-              </div>
-              <dl className="grid grid-cols-2 gap-3">
-                {[
-                  [l("Área monitorada", "Monitored area"), l("27.500 ha", "27,500 ha")],
-                  [l("Risco de incêndio", "Fire risk"), l("Moderado", "Moderate")],
-                  [l("Talhões críticos", "Critical plots"), "4"],
-                  [l("Perda de vigor", "Vigor loss"), "380 ha"],
-                ].map(([label, value]) => (
-                  <div key={label} className="rounded-xl border border-slate-800 bg-slate-950/60 p-3">
-                    <dt className="text-[11px] text-slate-500">{label}</dt>
-                    <dd className="mt-1 text-sm font-semibold text-white">{value}</dd>
+            <div className="grid gap-4 lg:grid-cols-2">
+              <aside
+                aria-label={l("Mapa de exemplo", "Example map")}
+                className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4 space-y-3"
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-semibold text-white">{l("Propriedade exemplo", "Example property")}</p>
+                    <p className="text-[11px] text-slate-500">{l("Talhões cadastrados: 1", "Registered plots: 1")}</p>
                   </div>
-                ))}
-              </dl>
-              <p className="text-xs text-slate-500">
-                {l(
-                  "Ilustração do painel executivo. Os números não são de uma propriedade real.",
-                  "Illustration of the executive dashboard. These figures are not from a real property.",
-                )}
-              </p>
-            </aside>
+                  <span className="rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-emerald-300">
+                    {l("Exemplo", "Example")}
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  <span className="rounded-lg bg-slate-800 px-2 py-1 text-[10px] text-slate-200">{l("Redesenhar perímetro", "Redraw boundary")}</span>
+                  <span className="rounded-lg bg-slate-800 px-2 py-1 text-[10px] text-slate-200">{l("Desenhar talhão", "Draw plot")}</span>
+                  <span className="rounded-lg bg-emerald-600 px-2 py-1 text-[10px] font-semibold text-white">{l("Importar GeoJSON / KML / SHP", "Import GeoJSON / KML / SHP")}</span>
+                  <span className="rounded-lg bg-emerald-600 px-2 py-1 text-[10px] font-semibold text-white">{l("Satélite", "Satellite")}</span>
+                  <span className="rounded-lg px-2 py-1 text-[10px] text-slate-300">NDVI</span>
+                  <span className="rounded-lg px-2 py-1 text-[10px] text-slate-300">{l("Áreas críticas", "Critical areas")}</span>
+                </div>
+                <div className="relative h-44 overflow-hidden rounded-xl border border-slate-800 bg-slate-950">
+                  <img
+                    src="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-48.6,-16.2,-47.2,-15.2&bboxSR=4326&imageSR=4326&size=800,360&format=jpg&f=image"
+                    alt={l("Imagem de satélite de exemplo", "Example satellite image")}
+                    className="h-full w-full object-cover"
+                  />
+                  <svg viewBox="0 0 800 360" className="absolute inset-0 h-full w-full" aria-hidden="true">
+                    <polygon points="250,70 560,90 520,250 220,230" fill="none" stroke="#7dd3fc" strokeWidth="3" strokeDasharray="8 6" />
+                    <polygon points="300,140 430,150 410,220 280,205" fill="rgba(16,185,129,0.35)" stroke="#34d399" strokeWidth="3" />
+                  </svg>
+                  <span className="absolute bottom-1 right-1 rounded bg-slate-950/70 px-1.5 py-0.5 text-[9px] text-slate-200">
+                    Esri World Imagery
+                  </span>
+                </div>
+                <p className="text-xs text-slate-400">
+                  {l("Talhão A · 120 ha, dentro do perímetro.", "Plot A · 120 ha, inside the boundary.")}
+                </p>
+              </aside>
+
+              <aside
+                aria-label={l("Painel de exemplo", "Example dashboard")}
+                className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4 space-y-3"
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-semibold text-white">{l("Painel executivo", "Executive dashboard")}</p>
+                    <p className="text-[11px] text-slate-500">{l("Leitura de satélite ilustrativa", "Illustrative satellite reading")}</p>
+                  </div>
+                  <span className="rounded-full border border-slate-700 px-2 py-1 text-[10px] text-slate-300">
+                    {l("Gerar relatório PDF", "Generate PDF report")}
+                  </span>
+                </div>
+                <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-2.5">
+                    <dt className="flex items-center gap-1 text-[10px] text-slate-400">
+                      <MapPinIcon className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+                      {l("Área monitorada", "Monitored area")}
+                    </dt>
+                    <dd className="mt-1 text-sm font-bold text-white">{l("2.300 ha", "2,300 ha")}</dd>
+                  </div>
+                  <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-2.5">
+                    <dt className="flex items-center gap-1 text-[10px] text-slate-400">
+                      <FireIcon className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
+                      {l("Risco de incêndio", "Fire risk")}
+                    </dt>
+                    <dd className="mt-1">
+                      <span className="inline-block rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-xs font-bold text-amber-300">
+                        {l("Moderado", "Moderate")}
+                      </span>
+                    </dd>
+                  </div>
+                  <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-2.5">
+                    <dt className="flex items-center gap-1 text-[10px] text-slate-400">
+                      <ExclamationTriangleIcon className="h-3.5 w-3.5 text-rose-400" aria-hidden="true" />
+                      {l("Talhões críticos", "Critical plots")}
+                    </dt>
+                    <dd className="mt-1 text-sm font-bold text-white">1</dd>
+                  </div>
+                  <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-2.5">
+                    <dt className="flex items-center gap-1 text-[10px] text-slate-400">
+                      <ChartBarIcon className="h-3.5 w-3.5 text-orange-400" aria-hidden="true" />
+                      {l("Perda de vigor", "Vigor loss")}
+                    </dt>
+                    <dd className="mt-1 text-sm font-bold text-white">0 ha</dd>
+                  </div>
+                  <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-2.5 sm:col-span-2">
+                    <dt className="flex items-center gap-1 text-[10px] text-slate-400">
+                      <ArrowTrendingUpIcon className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
+                      {l("Biomassa no mês", "Biomass this month")}
+                    </dt>
+                    <dd className="mt-1 text-sm font-bold text-emerald-300">{l("+2,1%", "+2.1%")}</dd>
+                    <p className="text-[10px] text-slate-500">
+                      {l("Estimativa pela variação espectral.", "Estimate from spectral change.")}
+                    </p>
+                  </div>
+                </dl>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <div className="rounded-xl border border-slate-800 bg-slate-950/40 p-2.5">
+                    <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                      {l("Evolução mensal (NDVI médio)", "Monthly trend (mean NDVI)")}
+                    </p>
+                    <div className="mt-2 flex justify-between text-[11px] text-slate-300">
+                      <span>2026-12</span>
+                      <span>
+                        {l("NDVI 0,44", "NDVI 0.44")}
+                        <span className="ml-1 text-emerald-400">{l("(+1,2%)", "(+1.2%)")}</span>
+                      </span>
+                    </div>
+                    <div className="mt-1 h-2 overflow-hidden rounded-full bg-slate-800">
+                      <div className="h-full w-2/3 rounded-full bg-emerald-500" />
+                    </div>
+                  </div>
+                  <div className="rounded-xl border border-slate-800 bg-slate-950/40 p-2.5">
+                    <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                      {l("Alertas e inspeção", "Alerts and inspection")}
+                    </p>
+                    <p className="mt-2 text-xs text-rose-300">{l("1 talhão na fila de campo.", "1 plot in the field queue.")}</p>
+                  </div>
+                </div>
+              </aside>
+            </div>
+            <p className="text-xs text-slate-500">
+              {l(
+                "Ilustração das telas reais. Os números não são de uma propriedade cadastrada.",
+                "Illustration of the real screens. These figures are not from a registered property.",
+              )}
+            </p>
           </section>
 
           <section className="space-y-4">
