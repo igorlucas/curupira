@@ -47,7 +47,13 @@ describe("App", () => {
     expect(screen.getByText("Acessar Plataforma")).toBeInTheDocument();
     expect(screen.getAllByText("Plataforma de Monitoramento Florestal")).toHaveLength(2);
     expect(screen.getByText("Silvicultura Inteligente")).toBeInTheDocument();
-    expect(screen.queryByText(/Curupira|Sentinel-2/i)).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", {
+        name: /qual talhão inspecionar primeiro/i,
+      }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText(/Sentinel-2/).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/Curupira/i)).not.toBeInTheDocument();
     expect(screen.getByRole("contentinfo")).toHaveTextContent(
       "Plataforma de Monitoramento Florestal",
     );
@@ -73,6 +79,30 @@ describe("App", () => {
     });
   });
 
+  it("abre a solicitação de acesso e mantém o login em Entrar", async () => {
+    localStorage.setItem("curupira_language", "pt");
+    vi.spyOn(apiClient, "fetchApiHealth").mockResolvedValue({
+      status: "ok",
+      service: "curupira-api",
+      environment: "test",
+      database: { connected: true, postgis_enabled: true, detail: null },
+      checked_at: "2026-12-06T00:00:00Z",
+    });
+
+    await act(async () => {
+      render(<App />);
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Solicitar acesso" }));
+    expect(screen.getByRole("heading", { name: "Solicitar Acesso" })).toBeInTheDocument();
+    expect(screen.getByText("Interesse de uso")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Voltar para início" }));
+    fireEvent.click(screen.getByRole("button", { name: "Entrar" }));
+    expect(screen.getByRole("heading", { name: "Acessar Plataforma" })).toBeInTheDocument();
+    expect(screen.getByText("Senha")).toBeInTheDocument();
+  });
+
   it("permite alternar idioma e persiste a preferência", async () => {
     localStorage.setItem("curupira_language", "pt");
     vi.spyOn(apiClient, "fetchApiHealth").mockResolvedValue({
@@ -96,11 +126,9 @@ describe("App", () => {
       expect(screen.getByText("Help")).toBeInTheDocument();
       expect(screen.getAllByText("Forest Monitoring Platform")).toHaveLength(2);
       expect(
-        screen.getByText("Geospatial management of forest properties and plots"),
+        screen.getByRole("heading", { name: /which plot to inspect first/i }),
       ).toBeInTheDocument();
-      expect(
-        screen.getByText(/Satellite monitoring with cloud filtering/),
-      ).toBeInTheDocument();
+      expect(screen.getAllByText(/Sentinel-2/).length).toBeGreaterThan(0);
     });
 
     fireEvent.click(screen.getByRole("button", { name: "Help" }));

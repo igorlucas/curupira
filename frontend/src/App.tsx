@@ -2,7 +2,6 @@ import {
   ArrowLeftIcon,
   ArrowRightStartOnRectangleIcon,
   ChartBarSquareIcon,
-  GlobeAltIcon,
   MapIcon,
   QuestionMarkCircleIcon,
   ShieldCheckIcon,
@@ -49,6 +48,7 @@ function AppContent() {
   const [activeView, setActiveView] = useState<"map" | "dashboard" | "account" | "admin">("map");
   const [userRole, setUserRole] = useState<string>("user");
   const [showAuth, setShowAuth] = useState(false);
+  const [authMode, setAuthMode] = useState<"login" | "request">("login");
   const [showHelp, setShowHelp] = useState(false);
   const tokenRef = useRef<string | null>(token);
   tokenRef.current = token;
@@ -170,7 +170,14 @@ function AppContent() {
       return (
         <>
           <HomePage
-            onEnter={() => setShowAuth(true)}
+            onEnter={() => {
+              setAuthMode("login");
+              setShowAuth(true);
+            }}
+            onRequestAccess={() => {
+              setAuthMode("request");
+              setShowAuth(true);
+            }}
             onOpenHelp={() => setShowHelp(true)}
           />
           {showHelp && <UserManualModal onClose={() => setShowHelp(false)} />}
@@ -196,7 +203,7 @@ function AppContent() {
             <ArrowLeftIcon className="h-3.5 w-3.5" aria-hidden="true" />
             {l("Voltar para início", "Back to home")}
           </button>
-          <AuthPanel onAuthenticated={handleAuthenticated} />
+          <AuthPanel onAuthenticated={handleAuthenticated} initialMode={authMode} />
         </div>
         {health && (
           <p className="text-xs text-slate-500">
@@ -213,14 +220,9 @@ function AppContent() {
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
       <header className="border-b border-slate-800 bg-slate-900/80 px-6 py-3 flex items-center justify-between">
-        <div className="flex items-center gap-2.5">
-          <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-500/15 border border-emerald-500/40 text-emerald-400">
-            <GlobeAltIcon className="h-4 w-4" aria-hidden="true" />
-          </span>
-          <span className="text-sm font-semibold text-white">
-            {t("platformName")}
-          </span>
-        </div>
+        <span className="text-sm font-semibold text-white">
+          {t("platformName")}
+        </span>
         <div className="flex items-center gap-4 text-xs">
           <button
             type="button"
