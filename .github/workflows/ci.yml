@@ -1,8 +1,8 @@
 name: CI
 
 concurrency:
-  group: curupira-production
-  cancel-in-progress: false
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 on:
   workflow_dispatch:
@@ -118,7 +118,10 @@ jobs:
             config >/dev/null
 
   deploy:
-    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    if: vars.COOLIFY_DEPLOY == 'true' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
+    concurrency:
+      group: curupira-production
+      cancel-in-progress: false
     needs:
       - backend
       - frontend
@@ -131,8 +134,8 @@ jobs:
           COOLIFY_WEBHOOK_URL: ${{ secrets.COOLIFY_WEBHOOK_URL }}
         run: |
           if [ -z "$COOLIFY_WEBHOOK_URL" ]; then
-            echo "COOLIFY_WEBHOOK_URL is not set; skipping Coolify deploy."
-            exit 0
+            echo "COOLIFY_WEBHOOK_URL is not set." >&2
+            exit 1
           fi
           curl --fail-with-body --silent --show-error \
             --request POST \
@@ -141,38 +144,25 @@ jobs:
             --max-time 30 \
             "$COOLIFY_WEBHOOK_URL"
 
-      - name: Wait for frontend
+      - name: Wait for published revision
         env:
           COOLIFY_APP_URL: ${{ secrets.COOLIFY_APP_URL }}
-        run: |
-          if [ -z "$COOLIFY_APP_URL" ]; then
-            echo "COOLIFY_APP_URL is not set; skipping frontend health check."
-            exit 0
-          fi
-          for attempt in $(seq 1 30); do
-            if curl --fail --silent --show-error --max-time 10 "$COOLIFY_APP_URL" >/dev/null; then
-              exit 0
-            fi
-            sleep 10
-          done
-          echo "Frontend did not become healthy in time" >&2
-          exit 1
-
-      - name: Wait for API health
-        env:
           COOLIFY_API_URL: ${{ secrets.COOLIFY_API_URL }}
+          EXPECTED_SHA: ${{ github.sha }}
         run: |
-          if [ -z "$COOLIFY_API_URL" ]; then
-            echo "COOLIFY_API_URL is not set; skipping API health check."
-            exit 0
+          if [ -z "$COOLIFY_APP_URL" ] || [ -z "$COOLIFY_API_URL" ]; then
+            echo "COOLIFY_APP_URL and COOLIFY_API_URL are required." >&2
+            exit 1
           fi
           for attempt in $(seq 1 30); do
-            if curl --fail --silent --show-error --max-time 10 \
-              "$COOLIFY_API_URL/api/v1/health" >/tmp/curupira-health.json; then
-              python3 -c "import json; data=json.load(open('/tmp/curupira-health.json')); assert data['status'] == 'ok'"
+            published="$(curl --fail --silent --show-error --max-time 10 "$COOLIFY_APP_URL/version.txt" || true)"
+            if [ "$published" = "$EXPECTED_SHA" ] &&
+              curl --fail --silent --show-error --max-time 10 \
+                "$COOLIFY_API_URL/api/v1/health" >/tmp/curupira-health.json &&
+              python3 -c "import json; data=json.load(open('/tmp/curupira-health.json')); assert data['status'] == 'ok'"; then
               exit 0
             fi
             sleep 10
           done
-          echo "API did not become healthy in time" >&2
+          echo "Published revision did not match $EXPECTED_SHA or the API is not healthy." >&2
           exit 1

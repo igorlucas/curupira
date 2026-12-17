@@ -20,5 +20,6 @@ Substituir análises manuais de mapas e relatórios por um **dashboard executivo
 - [06 - Calibração de Limiares e Validação E2E (Sentinel-2)](engenharia/06-calibracao-e2e-sentinel2.md)
 - [07 - Revisão de Segurança, Checklist LGPD e Guia de Deploy](engenharia/07-seguranca-lgpd-deploy.md)
 - [08 - Plano de Integração com QGIS](engenharia/08-plano-integracao-qgis.md)
-- [09 - Operações no Render](engenharia/09-operacoes-render.md)
+- [09 - Operações no Render](engenharia/09-operacoes-render.md) — produção atual
+- [Servidor doméstico com Coolify](engenharia/08-servidor-caseiro-coolify.md) — alternativa futura, sem deploy automático
 - [Guia de Contribuição (GitHub Flow)](../CONTRIBUTING.md)

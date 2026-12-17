@@ -155,25 +155,24 @@ npm run dev
 
 O servidor de desenvolvimento Vite ficará disponível em `http://localhost:5173`.
 
-## Deploy com Coolify
+## Deploy
 
-Para produção, use `docker-compose.production.yml` e configure as variáveis
-descritas em `.env.coolify.example`.
+A produção está no Render: PostgreSQL, Web Service da API e Static Site do
+frontend. O procedimento e os endereços desta subida estão em
+[Operações no Render](docs/engenharia/09-operacoes-render.md).
 
-O Compose de produção não publica a porta do PostgreSQL e executa as migrações
-Alembic antes da inicialização do backend. Configure o frontend em uma porta
-interna `80` e a API em `8000`, ambos atrás dos domínios HTTPS gerenciados pelo
-Coolify.
+O GitHub Actions corre lint e testes. Não publica no Coolify. O job de deploy
+só existe para um servidor próprio futuro e fica inativo enquanto a variable
+`COOLIFY_DEPLOY` não for `true`. Não cries essa variable enquanto o endereço
+público for o do Render.
 
-O workflow [.github/workflows/ci.yml](/workspaces/curupira/.github/workflows/ci.yml)
-dispara o deploy após testes aprovados em pushes na `main`. Configure no GitHub
-Environment `production` os secrets `COOLIFY_WEBHOOK_URL`, `COOLIFY_APP_URL` e
-`COOLIFY_API_URL`.
+`docker-compose.production.yml` e `.env.coolify.example` servem a esse servidor
+próprio. Não são o ambiente que está no ar. O Compose não publica a porta do
+PostgreSQL e corre as migrations Alembic antes da API.
 
-Consulte o [guia de segurança e deploy](docs/engenharia/07-seguranca-lgpd-deploy.md)
-para operação, backups e requisitos de produção.
-
-Para transformar um computador doméstico em servidor, siga o
+Requisitos de segurança e backup estão no
+[guia de segurança e deploy](docs/engenharia/07-seguranca-lgpd-deploy.md).
+O passo a passo do computador doméstico está no
 [guia do servidor caseiro com Coolify](docs/engenharia/08-servidor-caseiro-coolify.md).
 
 ## Testes e Qualidade

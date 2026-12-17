@@ -57,7 +57,7 @@ function translatePlotWarning(warning: string, language: "pt" | "en"): string {
   if (areaWarning) {
     return `Total plot area (${areaWarning[1]} ha) exceeds the declared area (${areaWarning[2]} ha).`;
   }
-  return "A plot import warning occurred. Review the property boundary and plot area.";
+  return `${warning} — untranslated import warning. Review the property boundary and plot area.`;
 }
 
 export function PlotMapEditor({

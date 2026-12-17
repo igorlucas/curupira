@@ -1,5 +1,8 @@
 # Operações no Render
 
+Este é o ambiente de produção. O Compose do Coolify e o job de deploy no
+GitHub Actions não publicam aqui e ficam desligados.
+
 O Render não executa `docker-compose.yml`. O deploy usa três recursos no mesmo ambiente: PostgreSQL, um Web Service para a API e um Static Site para o frontend.
 
 Nesta subida os endereços ficaram:

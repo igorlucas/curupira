@@ -76,10 +76,17 @@
    }
    ```
 
-### Deploy com Coolify
+### Deploy em produção
 
-O repositório inclui `docker-compose.production.yml`, uma configuração que não
-publica PostgreSQL e faz a API aguardar a conclusão das migrações Alembic.
+O ambiente público é o Render. Operação, URLs e variáveis estão em
+[09 - Operações no Render](09-operacoes-render.md). Não mantenhas uma segunda
+base de dados de produção no Coolify.
+
+### Servidor próprio com Coolify
+
+Esta opção fica documentada para uma troca futura. Não está ligada ao que o
+Render publica. `docker-compose.production.yml` não publica PostgreSQL e faz a
+API aguardar a conclusão das migrações Alembic.
 
 1. Criar uma aplicação Docker Compose no Coolify apontando para o repositório.
 2. Selecionar `docker-compose.production.yml` como arquivo de Compose.
@@ -97,21 +104,23 @@ Não configure uma porta pública para PostgreSQL no Coolify.
 #### CI/CD com GitHub Actions
 
 O workflow `.github/workflows/ci.yml` executa lint e testes nos pull requests
-e pushes. Depois que backend, frontend e configuração de Compose passam, um
-push ou execução manual na branch `main` dispara o deploy de produção.
+e pushes. O job que chama o Coolify não corre na configuração atual: exige a
+variable `COOLIFY_DEPLOY=true`. Deixa essa variable por criar enquanto a
+produção estiver no Render.
 
-Configure o GitHub Environment `production` e os seguintes secrets:
+Quando um servidor próprio passar a ser o único ambiente público, cria o
+GitHub Environment `production` e os secrets:
 
 - `COOLIFY_WEBHOOK_URL`: URL de deploy fornecida pelo serviço no Coolify.
 - `COOLIFY_APP_URL`: URL HTTPS pública do frontend.
 - `COOLIFY_API_URL`: URL HTTPS pública da API, sem barra final.
 
-A autorização de produção pode ser limitada a revisores no GitHub Environment.
-O webhook deve ser tratado como credencial e não deve aparecer em logs ou
-commits.
+Só depois disso defines `COOLIFY_DEPLOY=true`. A autorização pode ser limitada
+a revisores no GitHub Environment. O webhook é uma credencial e não deve
+aparecer em logs ou commits.
 
-As etapas posteriores aguardam o frontend e a API ficarem disponíveis. A
-validação da API exige `status: "ok"` no endpoint `/api/v1/health`.
+Com a variable ligada, o job espera que `/version.txt` seja o SHA do commit
+publicado e que `/api/v1/health` devolva `status: "ok"`.
 
 #### Operação
 

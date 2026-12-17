@@ -1,8 +1,14 @@
 # Servidor doméstico com Coolify
 
-Este guia usa um computador com Ubuntu ou Debian como servidor próprio. A
+Este guia é uma alternativa futura. A produção atual é o Render, descrita em
+[09 - Operações no Render](09-operacoes-render.md). Não publiques os mesmos
+dados nos dois sítios. Enquanto o endereço público for o do Render, não cries
+a variable `COOLIFY_DEPLOY` no GitHub.
+
+O guia usa um computador com Ubuntu ou Debian como servidor próprio. A
 primeira etapa mantém os testes na rede local; a exposição pública acontece
-somente depois da aplicação e do Coolify estarem funcionando.
+somente depois da aplicação e do Coolify estarem funcionando, e somente se
+este passar a ser o único ambiente de produção.
 
 ## 1. Preparar o computador
 
@@ -30,7 +36,9 @@ Set-ExecutionPolicy -Scope Process Bypass
 ```
 
 O script deve ser executado como Administrador no Windows. Ele obtém o IP atual
-do WSL e cria port proxies para HTTP e HTTPS. O IP do WSL pode mudar depois de
+do WSL e escuta só no IPv4 local da máquina, não em todas as interfaces. A regra
+de firewall aceita tráfego apenas de `LocalSubnet`. Para outro endereço, use
+`-ListenAddress` e `-RemoteAddress`. O IP do WSL pode mudar depois de
 reinicialização ou suspensão. Execute o script novamente quando isso acontecer.
 
 Não encaminhe a porta 22 publicamente. A porta SSH pode ser usada apenas pela
@@ -143,6 +151,7 @@ No Coolify:
 2. Conecte o repositório `igorlucas/curupira`.
 3. Selecione `docker-compose.production.yml`.
 4. Use uma cópia de `.env.coolify.example` como base das variáveis.
+   O build de produção grava `git rev-parse HEAD` em `/version.txt`.
 5. Gere uma chave JWT com pelo menos 32 caracteres.
 6. Gere uma senha forte e única para o PostgreSQL.
 7. Configure temporariamente nomes locais ou IPs internos antes de criar
@@ -180,14 +189,19 @@ atribuídos apenas por suposição: confirme ambos no roteador e pelo provedor.
 
 ## 6. Publicar pelo GitHub Actions
 
-Depois da aplicação estar disponível:
+Não executes esta secção enquanto a produção estiver no Render. Ela substitui
+o Render; não corre em paralelo.
+
+Quando este servidor for o único ambiente público:
 
 1. Crie o GitHub Environment `production`.
 2. Cadastre `COOLIFY_WEBHOOK_URL`, `COOLIFY_APP_URL` e `COOLIFY_API_URL`.
-3. Faça merge ou push na `main`.
-4. Confirme que backend, frontend e Compose passaram no CI.
-5. Confirme que o webhook acionou o deploy no Coolify.
-6. Teste `/api/v1/health` e o frontend no domínio público.
+3. Crie a variable `COOLIFY_DEPLOY` com o valor `true`.
+4. Faça merge ou push na `main`.
+5. Confirme que backend, frontend e Compose passaram no CI.
+6. Confirme que o webhook acionou o deploy no Coolify e que `/version.txt`
+   devolve o SHA do checkout que o Coolify construiu.
+7. Teste `/api/v1/health` e o frontend no domínio público.
 
 ## 7. Operação mínima
 
