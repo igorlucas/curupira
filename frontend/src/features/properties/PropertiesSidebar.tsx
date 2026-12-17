@@ -10,6 +10,7 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 import { ApiError, createProperty, deleteProperty, updateProperty } from "../../services/apiClient";
 import type { Property } from "../../types/api";
 import { type AreaUnit, formatArea } from "../../utils/geo";
+import { useI18n } from "../../i18n/I18nContext";
 
 interface PropertiesSidebarProps {
   token: string;
@@ -34,6 +35,7 @@ export function PropertiesSidebar({
   onDeleted,
   onUnauthorized,
 }: PropertiesSidebarProps) {
+  const { language, localize: l } = useI18n();
   const [name, setName] = useState("");
   const [boundary, setBoundary] = useState<GeoJSON.GeoJsonObject | null>(null);
   const [boundaryName, setBoundaryName] = useState<string | null>(null);
@@ -71,7 +73,12 @@ export function PropertiesSidebar({
       if (parsed.type === "FeatureCollection") {
         const features = parsed.features ?? [];
         if (features.length !== 1) {
-          throw new Error("O arquivo de perímetro deve conter exatamente 1 polígono.");
+          throw new Error(
+            l(
+              "O arquivo de perímetro deve conter exatamente 1 polígono.",
+              "The boundary file must contain exactly one polygon.",
+            ),
+          );
         }
         geom = features[0]?.geometry;
       } else if (parsed.type === "Feature") {
@@ -79,13 +86,23 @@ export function PropertiesSidebar({
       } else {
         geom = parsed as GeoJSON.GeoJsonObject;
       }
-      if (!geom) throw new Error("GeoJSON sem geometria válida.");
+      if (!geom) {
+        throw new Error(l("GeoJSON sem geometria válida.", "GeoJSON has no valid geometry."));
+      }
       setBoundary(geom);
       setBoundaryName(file.name);
     } catch (err: unknown) {
       setBoundary(null);
       setBoundaryName(null);
-      setError(err instanceof Error ? err.message : "Perímetro GeoJSON inválido.");
+      const expectedErrors = [
+        l("O arquivo de perímetro deve conter exatamente 1 polígono.", "The boundary file must contain exactly one polygon."),
+        l("GeoJSON sem geometria válida.", "GeoJSON has no valid geometry."),
+      ];
+      setError(
+        err instanceof Error && expectedErrors.includes(err.message)
+          ? err.message
+          : l("Perímetro GeoJSON inválido.", "Invalid GeoJSON boundary."),
+      );
     } finally {
       e.target.value = "";
     }
@@ -110,7 +127,7 @@ export function PropertiesSidebar({
         onUnauthorized();
         return;
       }
-      setError(err instanceof Error ? err.message : "Erro ao criar propriedade.");
+      setError(err instanceof Error ? err.message : l("Erro ao criar propriedade.", "Failed to create property."));
     } finally {
       setCreating(false);
     }
@@ -132,7 +149,7 @@ export function PropertiesSidebar({
         onUnauthorized();
         return;
       }
-      setError(err instanceof Error ? err.message : "Erro ao atualizar propriedade.");
+      setError(err instanceof Error ? err.message : l("Erro ao atualizar propriedade.", "Failed to update property."));
     } finally {
       setSavingEdit(false);
     }
@@ -142,11 +159,13 @@ export function PropertiesSidebar({
     <aside className="w-full lg:w-80 shrink-0 rounded-2xl border border-slate-800 bg-slate-900/90 p-5 flex flex-col gap-5">
       <div>
         <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-400">
-          Propriedades
+          {l("Propriedades", "Properties")}
         </h2>
         <div className="mt-3 space-y-2 max-h-60 overflow-y-auto">
           {properties.length === 0 ? (
-            <p className="text-xs text-slate-500">Nenhuma propriedade cadastrada ainda.</p>
+            <p className="text-xs text-slate-500">
+              {l("Nenhuma propriedade cadastrada ainda.", "No properties registered yet.")}
+            </p>
           ) : (
             properties.map((prop) => {
               const active = prop.id === selectedPropertyId;
@@ -181,7 +200,10 @@ export function PropertiesSidebar({
                       />
                       {prop.boundary && (
                         <p className="text-[11px] text-sky-300">
-                          Área vinculada ao perímetro (redesenhe no mapa para alterar).
+                          {l(
+                            "Área vinculada ao perímetro (redesenhe no mapa para alterar).",
+                            "Area is linked to the boundary (redraw it on the map to change it).",
+                          )}
                         </p>
                       )}
                       <div className="flex gap-2">
@@ -191,7 +213,7 @@ export function PropertiesSidebar({
                           className="inline-flex items-center gap-1 rounded bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white cursor-pointer"
                         >
                           <CheckIcon className="h-3.5 w-3.5" aria-hidden="true" />
-                          {savingEdit ? "Salvando..." : "Salvar"}
+                          {savingEdit ? l("Salvando...", "Saving...") : l("Salvar", "Save")}
                         </button>
                         <button
                           type="button"
@@ -199,7 +221,7 @@ export function PropertiesSidebar({
                           className="inline-flex items-center gap-1 rounded border border-slate-700 px-2.5 py-1 text-xs text-slate-300 cursor-pointer"
                         >
                           <XMarkIcon className="h-3.5 w-3.5" aria-hidden="true" />
-                          Cancelar
+                          {l("Cancelar", "Cancel")}
                         </button>
                       </div>
                     </form>
@@ -242,13 +264,21 @@ export function PropertiesSidebar({
                         onSelect(prop.id);
                       }}
                       onDoubleClick={() => setActionsVisibleId(prop.id)}
-                      title="Clique duas vezes para editar ou excluir"
+                      title={l(
+                        "Clique duas vezes para editar ou excluir",
+                        "Double-click to edit or delete",
+                      )}
                       className="flex items-start justify-between gap-2 cursor-pointer"
                     >
                       <div className="flex-1 text-left">
                         <div className="font-semibold">{prop.name}</div>
                         <div className="text-xs text-slate-400">
-                          Área declarada: {formatArea(prop.total_area_ha, areaUnit)}
+                          {l("Área declarada:", "Declared area:")}{" "}
+                          {formatArea(
+                            prop.total_area_ha,
+                            areaUnit,
+                            language === "pt" ? "pt-BR" : "en-US",
+                          )}
                         </div>
                       </div>
                       {actionsVisibleId === prop.id && (
@@ -258,8 +288,8 @@ export function PropertiesSidebar({
                         >
                           <button
                             type="button"
-                            aria-label={`Editar ${prop.name}`}
-                            title="Editar"
+                            aria-label={`${l("Editar", "Edit")} ${prop.name}`}
+                            title={l("Editar", "Edit")}
                             onClick={() => {
                               onSelect(prop.id);
                               setConfirmDeleteId(null);
@@ -293,7 +323,7 @@ export function PropertiesSidebar({
                                     setError(
                                       err instanceof Error
                                         ? err.message
-                                        : "Erro ao excluir propriedade.",
+                                        : l("Erro ao excluir propriedade.", "Failed to delete property."),
                                     );
                                   } finally {
                                     deletingIdsRef.current.delete(prop.id);
@@ -302,21 +332,21 @@ export function PropertiesSidebar({
                                 }}
                                 className="rounded bg-rose-600 px-2 py-0.5 text-[11px] font-semibold text-white hover:bg-rose-500 disabled:opacity-50 cursor-pointer"
                               >
-                                {deletingId === prop.id ? "..." : "Confirmar"}
+                                {deletingId === prop.id ? "..." : l("Confirmar", "Confirm")}
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setConfirmDeleteId(null)}
                                 className="rounded border border-slate-700 px-2 py-0.5 text-[11px] text-slate-300 cursor-pointer"
                               >
-                                Cancelar
+                                {l("Cancelar", "Cancel")}
                               </button>
                             </>
                           ) : (
                             <button
                               type="button"
-                              aria-label={`Excluir ${prop.name}`}
-                              title="Excluir"
+                              aria-label={`${l("Excluir", "Delete")} ${prop.name}`}
+                              title={l("Excluir", "Delete")}
                               onClick={() => {
                                 setEditingId(null);
                                 setConfirmDeleteId(prop.id);
@@ -340,13 +370,13 @@ export function PropertiesSidebar({
       <div className="border-t border-slate-800 pt-4 space-y-3">
         <div className="flex items-center justify-between">
           <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-            Nova Propriedade
+            {l("Nova Propriedade", "New Property")}
           </h3>
           {!showCreateForm && (
             <button
               type="button"
-              aria-label="Nova Propriedade"
-              title="Nova Propriedade"
+              aria-label={l("Nova Propriedade", "New Property")}
+              title={l("Nova Propriedade", "New Property")}
               onClick={() => setShowCreateForm(true)}
               className="inline-flex items-center justify-center rounded-lg bg-emerald-600 p-1.5 text-white hover:bg-emerald-500 transition-colors cursor-pointer"
             >
@@ -364,13 +394,18 @@ export function PropertiesSidebar({
               minLength={2}
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Nome da propriedade (ex.: Fazenda Cassol)"
+              placeholder={l(
+                "Nome da propriedade (ex.: Fazenda Cassol)",
+                "Property name (e.g. Example Forest)",
+              )}
               className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white focus:border-emerald-500 focus:outline-none"
             />
             <label className="flex items-center gap-2 rounded-lg border border-dashed border-slate-700 bg-slate-950/60 px-3 py-2 text-xs text-slate-300 hover:border-sky-500 transition-colors cursor-pointer">
               <ArrowUpTrayIcon className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
               <span className="truncate">
-                {boundaryName ? `Perímetro: ${boundaryName}` : "Perímetro (GeoJSON opcional)"}
+                {boundaryName
+                  ? `${l("Perímetro:", "Boundary:")} ${boundaryName}`
+                  : l("Perímetro (GeoJSON opcional)", "Boundary (optional GeoJSON)")}
               </span>
               <input
                 type="file"
@@ -384,8 +419,10 @@ export function PropertiesSidebar({
               <button
                 type="submit"
                 disabled={creating}
-                aria-label="Salvar Propriedade"
-                title={creating ? "Salvando..." : "Salvar Propriedade"}
+                aria-label={l("Salvar Propriedade", "Save Property")}
+                title={
+                  creating ? l("Salvando...", "Saving...") : l("Salvar Propriedade", "Save Property")
+                }
                 className="inline-flex items-center justify-center rounded-lg bg-emerald-600 p-2 text-white hover:bg-emerald-500 disabled:opacity-50 transition-colors cursor-pointer"
               >
                 <CheckIcon className="h-4 w-4" aria-hidden="true" />
@@ -393,8 +430,8 @@ export function PropertiesSidebar({
               <button
                 type="button"
                 disabled={creating}
-                aria-label="Cancelar cadastro"
-                title="Cancelar"
+                aria-label={l("Cancelar cadastro", "Cancel creation")}
+                title={l("Cancelar", "Cancel")}
                 onClick={(e) => {
                   setName("");
                   setBoundary(null);

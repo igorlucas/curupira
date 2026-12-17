@@ -21,6 +21,7 @@ import {
   updateAdminUser,
 } from "../../services/apiClient";
 import type { AdminAccessRequest, AdminUser } from "../../types/api";
+import { useI18n } from "../../i18n/I18nContext";
 
 interface AdminPanelProps {
   token: string;
@@ -28,6 +29,7 @@ interface AdminPanelProps {
 }
 
 export function AdminPanel({ token, onUnauthorized }: AdminPanelProps) {
+  const { language, localize: l } = useI18n();
   const [tab, setTab] = useState<"requests" | "users">("requests");
   const [requests, setRequests] = useState<AdminAccessRequest[]>([]);
   const [users, setUsers] = useState<AdminUser[]>([]);
@@ -73,11 +75,15 @@ export function AdminPanel({ token, onUnauthorized }: AdminPanelProps) {
         onUnauthorized();
         return;
       }
-      setError(err instanceof Error ? err.message : "Erro ao carregar dados administrativos.");
+      setError(
+        err instanceof Error
+          ? err.message
+          : l("Erro ao carregar dados administrativos.", "Failed to load administrative data."),
+      );
     } finally {
       setLoading(false);
     }
-  }, [token, onUnauthorized]);
+  }, [token, onUnauthorized, language]);
 
   useEffect(() => {
     void loadData();
@@ -85,7 +91,7 @@ export function AdminPanel({ token, onUnauthorized }: AdminPanelProps) {
 
   async function handleApprove(requestId: string) {
     if (approvePassword.length < 8) {
-      setError("A senha inicial deve ter no mínimo 8 caracteres.");
+      setError(l("A senha inicial deve ter no mínimo 8 caracteres.", "The initial password must be at least 8 characters."));
       return;
     }
     setError(null);
@@ -94,10 +100,10 @@ export function AdminPanel({ token, onUnauthorized }: AdminPanelProps) {
       await approveAccessRequest(token, requestId, approvePassword);
       setApprovingId(null);
       setApprovePassword("");
-      setFeedback("Solicitação aprovada e usuário criado com sucesso.");
+      setFeedback(l("Solicitação aprovada e usuário criado com sucesso.", "Request approved and user created successfully."));
       await loadData();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Erro ao aprovar solicitação.");
+      setError(err instanceof Error ? err.message : l("Erro ao aprovar solicitação.", "Failed to approve request."));
     }
   }
 
@@ -106,17 +112,17 @@ export function AdminPanel({ token, onUnauthorized }: AdminPanelProps) {
     setFeedback(null);
     try {
       await rejectAccessRequest(token, requestId);
-      setFeedback("Solicitação marcada como rejeitada.");
+      setFeedback(l("Solicitação marcada como rejeitada.", "Request marked as rejected."));
       await loadData();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Erro ao rejeitar solicitação.");
+      setError(err instanceof Error ? err.message : l("Erro ao rejeitar solicitação.", "Failed to reject request."));
     }
   }
 
   async function handleCreateUser(e: FormEvent) {
     e.preventDefault();
     if (!newLgpdConsent) {
-      setError("É obrigatório confirmar o consentimento LGPD do titular.");
+      setError(l("É obrigatório confirmar o consentimento LGPD do titular.", "The user's data-protection consent must be confirmed."));
       return;
     }
     setError(null);
@@ -136,10 +142,10 @@ export function AdminPanel({ token, onUnauthorized }: AdminPanelProps) {
       setNewRole("user");
       setNewLgpdConsent(false);
       setShowCreateUser(false);
-      setFeedback("Usuário cadastrado com sucesso.");
+      setFeedback(l("Usuário cadastrado com sucesso.", "User created successfully."));
       await loadData();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Erro ao cadastrar usuário.");
+      setError(err instanceof Error ? err.message : l("Erro ao cadastrar usuário.", "Failed to create user."));
     } finally {
       setCreatingUser(false);
     }
@@ -149,9 +155,12 @@ export function AdminPanel({ token, onUnauthorized }: AdminPanelProps) {
     <section className="mx-auto w-full max-w-5xl rounded-2xl border border-slate-800 bg-slate-900/70 p-6 space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
         <div>
-          <h2 className="text-lg font-bold text-white">Administração</h2>
+          <h2 className="text-lg font-bold text-white">{l("Administração", "Administration")}</h2>
           <p className="text-xs text-slate-400">
-            Gerencie solicitações de acesso e usuários da plataforma.
+            {l(
+              "Gerencie solicitações de acesso e usuários da plataforma.",
+              "Manage access requests and platform users.",
+            )}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -165,7 +174,8 @@ export function AdminPanel({ token, onUnauthorized }: AdminPanelProps) {
             }`}
           >
             <InboxStackIcon className="h-4 w-4" aria-hidden="true" />
-            Solicitações ({requests.filter((r) => r.status === "pending").length} pendentes)
+            {l("Solicitações", "Requests")} ({requests.filter((r) => r.status === "pending").length}{" "}
+            {l("pendentes", "pending")})
           </button>
           <button
             type="button"
@@ -177,7 +187,7 @@ export function AdminPanel({ token, onUnauthorized }: AdminPanelProps) {
             }`}
           >
             <UsersIcon className="h-4 w-4" aria-hidden="true" />
-            Usuários ({users.length})
+            {l("Usuários", "Users")} ({users.length})
           </button>
         </div>
       </div>
@@ -194,16 +204,22 @@ export function AdminPanel({ token, onUnauthorized }: AdminPanelProps) {
       )}
 
       {loading ? (
-        <p className="text-xs text-slate-400">Carregando...</p>
+        <p className="text-xs text-slate-400">{l("Carregando...", "Loading...")}</p>
       ) : tab === "requests" ? (
         requests.length === 0 ? (
-          <p className="text-xs text-slate-400">Nenhuma solicitação de acesso registrada.</p>
+          <p className="text-xs text-slate-400">
+            {l("Nenhuma solicitação de acesso registrada.", "No access requests found.")}
+          </p>
         ) : (
           <div className="space-y-3">
             {requests.map((req) => (
               <div
                 key={req.id}
-                title={editingRequestId !== req.id ? "Clique duas vezes para editar" : undefined}
+                title={
+                  editingRequestId !== req.id
+                    ? l("Clique duas vezes para editar", "Double-click to edit")
+                    : undefined
+                }
                 onDoubleClick={() => {
                   if (editingRequestId === req.id) return;
                   setConfirmDeleteRequestId(null);
@@ -233,12 +249,16 @@ export function AdminPanel({ token, onUnauthorized }: AdminPanelProps) {
                           : "bg-rose-500/15 text-rose-300"
                     }`}
                   >
-                    {req.status}
+                    {req.status === "pending"
+                      ? l("Pendente", "Pending")
+                      : req.status === "approved"
+                        ? l("Aprovada", "Approved")
+                        : l("Rejeitada", "Rejected")}
                   </span>
                 </div>
                 <div className="text-slate-400 flex flex-wrap gap-4">
-                  {req.organization && <span>Empresa: {req.organization}</span>}
-                  {req.phone && <span>Telefone: {req.phone}</span>}
+                  {req.organization && <span>{l("Empresa:", "Organization:")} {req.organization}</span>}
+                  {req.phone && <span>{l("Telefone:", "Phone:")} {req.phone}</span>}
                 </div>
                 <p className="text-slate-300">{req.interest}</p>
 
@@ -249,21 +269,21 @@ export function AdminPanel({ token, onUnauthorized }: AdminPanelProps) {
                         type="text"
                         value={editReqName}
                         onChange={(e) => setEditReqName(e.target.value)}
-                        placeholder="Nome"
+                        placeholder={l("Nome", "Name")}
                         className="rounded border border-slate-700 bg-slate-900 px-2.5 py-1 text-white"
                       />
                       <input
                         type="text"
                         value={editReqOrg}
                         onChange={(e) => setEditReqOrg(e.target.value)}
-                        placeholder="Empresa (opcional)"
+                        placeholder={l("Empresa (opcional)", "Organization (optional)")}
                         className="rounded border border-slate-700 bg-slate-900 px-2.5 py-1 text-white"
                       />
                       <input
                         type="text"
                         value={editReqPhone}
                         onChange={(e) => setEditReqPhone(e.target.value)}
-                        placeholder="Telefone (opcional)"
+                        placeholder={l("Telefone (opcional)", "Phone (optional)")}
                         className="rounded border border-slate-700 bg-slate-900 px-2.5 py-1 text-white"
                       />
                     </div>
@@ -287,26 +307,26 @@ export function AdminPanel({ token, onUnauthorized }: AdminPanelProps) {
                               interest: editReqInterest,
                             });
                             setEditingRequestId(null);
-                            setFeedback("Solicitação atualizada com sucesso.");
+                            setFeedback(l("Solicitação atualizada com sucesso.", "Request updated successfully."));
                             await loadData();
                           } catch (err: unknown) {
                             setError(
                               err instanceof Error
                                 ? err.message
-                                : "Erro ao atualizar solicitação.",
+                                : l("Erro ao atualizar solicitação.", "Failed to update request."),
                             );
                           }
                         }}
-                        aria-label="Salvar solicitação"
-                        title="Salvar"
+                        aria-label={l("Salvar solicitação", "Save request")}
+                        title={l("Salvar", "Save")}
                         className="inline-flex items-center justify-center rounded bg-emerald-600 p-2 text-white hover:bg-emerald-500 transition-colors cursor-pointer"
                       >
                         <CheckIcon className="h-4 w-4" aria-hidden="true" />
                       </button>
                       <button
                         type="button"
-                        aria-label="Cancelar edição"
-                        title="Cancelar"
+                        aria-label={l("Cancelar edição", "Cancel editing")}
+                        title={l("Cancelar", "Cancel")}
                         onClick={() => setEditingRequestId(null)}
                         className="inline-flex items-center justify-center rounded border border-slate-700 p-2 text-slate-300 hover:border-slate-500 hover:text-white transition-colors cursor-pointer"
                       >
@@ -324,7 +344,10 @@ export function AdminPanel({ token, onUnauthorized }: AdminPanelProps) {
                             minLength={8}
                             value={approvePassword}
                             onChange={(e) => setApprovePassword(e.target.value)}
-                            placeholder="Senha inicial (mín. 8 caracteres)"
+                            placeholder={l(
+                              "Senha inicial (mín. 8 caracteres)",
+                              "Initial password (at least 8 characters)",
+                            )}
                             className="rounded border border-slate-700 bg-slate-900 px-2.5 py-1 text-white"
                           />
                           <button
@@ -332,7 +355,7 @@ export function AdminPanel({ token, onUnauthorized }: AdminPanelProps) {
                             onClick={() => void handleApprove(req.id)}
                             className="rounded bg-emerald-600 px-3 py-1 font-semibold text-white hover:bg-emerald-500 cursor-pointer"
                           >
-                            Confirmar Aprovação
+                            {l("Confirmar Aprovação", "Confirm Approval")}
                           </button>
                           <button
                             type="button"
@@ -342,7 +365,7 @@ export function AdminPanel({ token, onUnauthorized }: AdminPanelProps) {
                             }}
                             className="rounded border border-slate-700 px-2.5 py-1 text-slate-300 cursor-pointer"
                           >
-                            Cancelar
+                            {l("Cancelar", "Cancel")}
                           </button>
                         </>
                       ) : (
@@ -356,7 +379,7 @@ export function AdminPanel({ token, onUnauthorized }: AdminPanelProps) {
                             className="inline-flex items-center gap-1 rounded bg-emerald-600 px-3 py-1 font-semibold text-white hover:bg-emerald-500 cursor-pointer"
                           >
                             <CheckIcon className="h-3.5 w-3.5" aria-hidden="true" />
-                            Aprovar
+                            {l("Aprovar", "Approve")}
                           </button>
                           <button
                             type="button"
@@ -364,15 +387,15 @@ export function AdminPanel({ token, onUnauthorized }: AdminPanelProps) {
                             className="inline-flex items-center gap-1 rounded border border-rose-500/40 px-3 py-1 text-rose-300 hover:bg-rose-500/10 cursor-pointer"
                           >
                             <XMarkIcon className="h-3.5 w-3.5" aria-hidden="true" />
-                            Rejeitar
+                            {l("Rejeitar", "Reject")}
                           </button>
                         </>
                       ))}
 
                     <button
                       type="button"
-                      aria-label={`Editar solicitação de ${req.name}`}
-                      title="Editar"
+                      aria-label={`${l("Editar solicitação de", "Edit request from")} ${req.name}`}
+                      title={l("Editar", "Edit")}
                       onClick={() => {
                         setConfirmDeleteRequestId(null);
                         setEditingRequestId(req.id);
@@ -396,33 +419,33 @@ export function AdminPanel({ token, onUnauthorized }: AdminPanelProps) {
                             try {
                               await deleteAdminAccessRequest(token, req.id);
                               setConfirmDeleteRequestId(null);
-                              setFeedback("Solicitação excluída.");
+                              setFeedback(l("Solicitação excluída.", "Request deleted."));
                               await loadData();
                             } catch (err: unknown) {
                               setError(
                                 err instanceof Error
                                   ? err.message
-                                  : "Erro ao excluir solicitação.",
+                                  : l("Erro ao excluir solicitação.", "Failed to delete request."),
                               );
                             }
                           }}
                           className="rounded bg-rose-600 px-2.5 py-1 font-semibold text-white hover:bg-rose-500 cursor-pointer"
                         >
-                          Confirmar
+                          {l("Confirmar", "Confirm")}
                         </button>
                         <button
                           type="button"
                           onClick={() => setConfirmDeleteRequestId(null)}
                           className="rounded border border-slate-700 px-2.5 py-1 text-slate-300 cursor-pointer"
                         >
-                          Cancelar
+                          {l("Cancelar", "Cancel")}
                         </button>
                       </>
                     ) : (
                       <button
                         type="button"
-                        aria-label={`Excluir solicitação de ${req.name}`}
-                        title="Excluir"
+                        aria-label={`${l("Excluir solicitação de", "Delete request from")} ${req.name}`}
+                        title={l("Excluir", "Delete")}
                         onClick={() => {
                           setEditingRequestId(null);
                           setConfirmDeleteRequestId(req.id);
@@ -442,13 +465,13 @@ export function AdminPanel({ token, onUnauthorized }: AdminPanelProps) {
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-              Usuários cadastrados
+              {l("Usuários cadastrados", "Registered users")}
             </h3>
             {!showCreateUser && (
               <button
                 type="button"
-                aria-label="Novo Usuário"
-                title="Novo Usuário"
+                aria-label={l("Novo Usuário", "New User")}
+                title={l("Novo Usuário", "New User")}
                 onClick={() => setShowCreateUser(true)}
                 className="inline-flex items-center justify-center rounded-lg bg-emerald-600 p-2 text-white hover:bg-emerald-500 transition-colors cursor-pointer"
               >
@@ -461,8 +484,8 @@ export function AdminPanel({ token, onUnauthorized }: AdminPanelProps) {
             <div className="relative rounded-xl border border-slate-800 bg-slate-950/60 p-4 pt-8">
               <button
                 type="button"
-                aria-label="Fechar formulário"
-                title="Fechar"
+                aria-label={l("Fechar formulário", "Close form")}
+                title={l("Fechar", "Close")}
                 onClick={() => setShowCreateUser(false)}
                 className="absolute top-2.5 right-3 rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-white transition-colors cursor-pointer"
               >
@@ -474,7 +497,7 @@ export function AdminPanel({ token, onUnauthorized }: AdminPanelProps) {
                 className="grid gap-3 sm:grid-cols-5 items-end text-xs"
               >
               <div>
-                <label className="block text-slate-400 mb-1">Nome</label>
+                <label className="block text-slate-400 mb-1">{l("Nome", "Name")}</label>
                 <input
                   type="text"
                   required
@@ -486,7 +509,7 @@ export function AdminPanel({ token, onUnauthorized }: AdminPanelProps) {
                 />
               </div>
               <div>
-                <label className="block text-slate-400 mb-1">E-mail</label>
+                <label className="block text-slate-400 mb-1">{l("E-mail", "Email")}</label>
                 <input
                   type="email"
                   required
@@ -497,7 +520,7 @@ export function AdminPanel({ token, onUnauthorized }: AdminPanelProps) {
                 />
               </div>
               <div>
-                <label className="block text-slate-400 mb-1">Senha</label>
+                <label className="block text-slate-400 mb-1">{l("Senha", "Password")}</label>
                 <input
                   type="password"
                   required
@@ -509,21 +532,21 @@ export function AdminPanel({ token, onUnauthorized }: AdminPanelProps) {
                 />
               </div>
               <div>
-                <label className="block text-slate-400 mb-1">Papel</label>
+                <label className="block text-slate-400 mb-1">{l("Papel", "Role")}</label>
                 <select
                   value={newRole}
                   onChange={(e) => setNewRole(e.target.value as "user" | "admin")}
                   className="w-full rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-white"
                 >
-                  <option value="user">Usuário</option>
-                  <option value="admin">Admin</option>
+                  <option value="user">{l("Usuário", "User")}</option>
+                  <option value="admin">{l("Admin", "Admin")}</option>
                 </select>
               </div>
               <button
                 type="submit"
                 disabled={creatingUser}
-                aria-label="Salvar Usuário"
-                title={creatingUser ? "Salvando..." : "Salvar Usuário"}
+                aria-label={l("Salvar Usuário", "Save User")}
+                title={creatingUser ? l("Salvando...", "Saving...") : l("Salvar Usuário", "Save User")}
                 className="inline-flex w-fit items-center justify-center rounded bg-emerald-600 p-2 text-white hover:bg-emerald-500 disabled:opacity-50 transition-colors cursor-pointer"
               >
                 <CheckIcon className="h-4 w-4" aria-hidden="true" />
@@ -535,7 +558,12 @@ export function AdminPanel({ token, onUnauthorized }: AdminPanelProps) {
                   onChange={(e) => setNewLgpdConsent(e.target.checked)}
                   className="rounded border-slate-600 bg-slate-950 text-emerald-500 focus:ring-emerald-500"
                 />
-                <span>Titular ciente e de acordo com a Política de Privacidade (LGPD).</span>
+                <span>
+                  {l(
+                    "Titular ciente e de acordo com a Política de Privacidade (LGPD).",
+                    "The user has read and agrees to the Privacy Policy (Brazilian General Data Protection Law).",
+                  )}
+                </span>
               </label>
               </form>
             </div>
@@ -545,7 +573,11 @@ export function AdminPanel({ token, onUnauthorized }: AdminPanelProps) {
             {users.map((u) => (
               <div
                 key={u.id}
-                title={editingUserId !== u.id ? "Clique duas vezes para editar" : undefined}
+                title={
+                  editingUserId !== u.id
+                    ? l("Clique duas vezes para editar", "Double-click to edit")
+                    : undefined
+                }
                 onDoubleClick={() => {
                   if (editingUserId === u.id) return;
                   setConfirmDeleteUserId(null);
@@ -567,14 +599,14 @@ export function AdminPanel({ token, onUnauthorized }: AdminPanelProps) {
                       type="text"
                       value={editUserName}
                       onChange={(e) => setEditUserName(e.target.value)}
-                      placeholder="Nome"
+                      placeholder={l("Nome", "Name")}
                       className="rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-white"
                     />
                     <input
                       type="email"
                       value={editUserEmail}
                       onChange={(e) => setEditUserEmail(e.target.value)}
-                      placeholder="E-mail"
+                      placeholder={l("E-mail", "Email")}
                       className="rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-white"
                     />
                     <input
@@ -582,7 +614,7 @@ export function AdminPanel({ token, onUnauthorized }: AdminPanelProps) {
                       autoComplete="new-password"
                       value={editUserPassword}
                       onChange={(e) => setEditUserPassword(e.target.value)}
-                      placeholder="Nova senha (opcional)"
+                      placeholder={l("Nova senha (opcional)", "New password (optional)")}
                       className="rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-white"
                     />
                     <select
@@ -590,8 +622,8 @@ export function AdminPanel({ token, onUnauthorized }: AdminPanelProps) {
                       onChange={(e) => setEditUserRole(e.target.value as "user" | "admin")}
                       className="rounded border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-white"
                     >
-                      <option value="user">Usuário</option>
-                      <option value="admin">Admin</option>
+                      <option value="user">{l("Usuário", "User")}</option>
+                      <option value="admin">{l("Admin", "Admin")}</option>
                     </select>
                     <div className="flex items-center gap-2">
                       <button
@@ -608,24 +640,26 @@ export function AdminPanel({ token, onUnauthorized }: AdminPanelProps) {
                             });
                             setEditingUserId(null);
                             setEditUserPassword("");
-                            setFeedback("Usuário atualizado com sucesso.");
+                            setFeedback(l("Usuário atualizado com sucesso.", "User updated successfully."));
                             await loadData();
                           } catch (err: unknown) {
                             setError(
-                              err instanceof Error ? err.message : "Erro ao atualizar usuário.",
+                              err instanceof Error
+                                ? err.message
+                                : l("Erro ao atualizar usuário.", "Failed to update user."),
                             );
                           }
                         }}
-                        aria-label="Salvar usuário"
-                        title="Salvar"
+                        aria-label={l("Salvar usuário", "Save user")}
+                        title={l("Salvar", "Save")}
                         className="inline-flex items-center justify-center rounded bg-emerald-600 p-2 text-white hover:bg-emerald-500 transition-colors cursor-pointer"
                       >
                         <CheckIcon className="h-4 w-4" aria-hidden="true" />
                       </button>
                       <button
                         type="button"
-                        aria-label="Cancelar edição"
-                        title="Cancelar"
+                        aria-label={l("Cancelar edição", "Cancel editing")}
+                        title={l("Cancelar", "Cancel")}
                         onClick={() => setEditingUserId(null)}
                         className="inline-flex items-center justify-center rounded border border-slate-700 p-2 text-slate-300 hover:border-slate-500 hover:text-white transition-colors cursor-pointer"
                       >
@@ -645,14 +679,14 @@ export function AdminPanel({ token, onUnauthorized }: AdminPanelProps) {
                             : "bg-slate-800 text-slate-300"
                         }`}
                       >
-                        {u.role}
+                        {u.role === "admin" ? l("Admin", "Admin") : l("Usuário", "User")}
                       </span>
                     </div>
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
-                        aria-label={`Editar ${u.name}`}
-                        title="Editar"
+                        aria-label={`${l("Editar", "Edit")} ${u.name}`}
+                        title={l("Editar", "Edit")}
                         onClick={() => {
                           setConfirmDeleteUserId(null);
                           setEditingUserId(u.id);
@@ -675,31 +709,33 @@ export function AdminPanel({ token, onUnauthorized }: AdminPanelProps) {
                               try {
                                 await deleteAdminUser(token, u.id);
                                 setConfirmDeleteUserId(null);
-                                setFeedback("Usuário excluído.");
+                                setFeedback(l("Usuário excluído.", "User deleted."));
                                 await loadData();
                               } catch (err: unknown) {
                                 setError(
-                                  err instanceof Error ? err.message : "Erro ao excluir usuário.",
+                                  err instanceof Error
+                                    ? err.message
+                                    : l("Erro ao excluir usuário.", "Failed to delete user."),
                                 );
                               }
                             }}
                             className="rounded bg-rose-600 px-2.5 py-1 font-semibold text-white hover:bg-rose-500 cursor-pointer"
                           >
-                            Confirmar
+                            {l("Confirmar", "Confirm")}
                           </button>
                           <button
                             type="button"
                             onClick={() => setConfirmDeleteUserId(null)}
                             className="rounded border border-slate-700 px-2.5 py-1 text-slate-300 cursor-pointer"
                           >
-                            Cancelar
+                            {l("Cancelar", "Cancel")}
                           </button>
                         </>
                       ) : (
                         <button
                           type="button"
-                          aria-label={`Excluir ${u.name}`}
-                          title="Excluir"
+                          aria-label={`${l("Excluir", "Delete")} ${u.name}`}
+                          title={l("Excluir", "Delete")}
                           onClick={() => {
                             setEditingUserId(null);
                             setConfirmDeleteUserId(u.id);

@@ -9,6 +9,7 @@ interface I18nContextValue {
   language: Language;
   setLanguage: (language: Language) => void;
   t: (key: TranslationKey) => string;
+  localize: (portuguese: string, english: string) => string;
 }
 
 const STORAGE_KEY = "curupira_language";
@@ -26,12 +27,16 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     if (typeof window === "undefined") return;
     window.localStorage.setItem(STORAGE_KEY, language);
     window.document.documentElement.lang = language === "pt" ? "pt-BR" : "en";
+    window.document.title =
+      language === "pt" ? "Plataforma de Monitoramento Florestal" : "Forest Monitoring Platform";
   }, [language]);
 
   const setLanguage = (nextLanguage: Language) => {
     if (typeof window !== "undefined") {
       window.localStorage.setItem(STORAGE_KEY, nextLanguage);
       window.document.documentElement.lang = nextLanguage === "pt" ? "pt-BR" : "en";
+      window.document.title =
+        nextLanguage === "pt" ? "Plataforma de Monitoramento Florestal" : "Forest Monitoring Platform";
     }
     setLanguageState(nextLanguage);
   };
@@ -40,6 +45,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     language,
     setLanguage,
     t: (key) => dictionary[key],
+    localize: (portuguese, english) => (language === "pt" ? portuguese : english),
   };
 
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;

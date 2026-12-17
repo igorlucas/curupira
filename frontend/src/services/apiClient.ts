@@ -17,6 +17,49 @@ function currentLanguage(): "pt" | "en" {
   return saved === "en" ? "en" : "pt";
 }
 
+const API_ERROR_TRANSLATIONS: Record<string, string> = {
+  "Token de autenticação não informado.": "Authentication token was not provided.",
+  "Token inválido ou expirado.": "Authentication token is invalid or expired.",
+  "Acesso restrito a administradores.": "Administrator access is required.",
+  "Propriedade não encontrada.": "Property not found.",
+  "Alerta não encontrado.": "Alert not found.",
+  "Solicitação não encontrada.": "Request not found.",
+  "Solicitação já foi processada.": "Request has already been processed.",
+  "Solicitação sem registro de consentimento LGPD não pode ser aprovada.":
+    "A request without recorded data-protection consent cannot be approved.",
+  "Já existe um usuário cadastrado com este e-mail.": "A user with this email already exists.",
+  "Usuário não encontrado.": "User not found.",
+  "É obrigatório confirmar o consentimento LGPD do titular.":
+    "The user's data-protection consent must be confirmed.",
+  "Não é possível rebaixar o único administrador do sistema.":
+    "The only system administrator cannot be demoted.",
+  "Não é possível excluir a própria conta de administrador.":
+    "You cannot delete your own administrator account.",
+  "Não é possível excluir o único administrador do sistema.":
+    "The only system administrator cannot be deleted.",
+  "É obrigatório aceitar a Política de Privacidade (LGPD).":
+    "You must accept the Privacy Policy (Brazilian General Data Protection Law).",
+  "Já existe uma conta cadastrada para este e-mail. Faça login.":
+    "An account with this email already exists. Please sign in.",
+  "Já existe uma solicitação de acesso pendente para este e-mail.":
+    "There is already a pending access request for this email.",
+  "Arquivo excede o limite máximo de 10 MB.": "The file exceeds the 10 MB size limit.",
+};
+
+function httpErrorMessage(detail: string, status: number): string {
+  if (currentLanguage() === "pt") return detail;
+  const translated = API_ERROR_TRANSLATIONS[detail];
+  if (translated) return translated;
+  if (status === 401) return "Your session is invalid or has expired. Please sign in again.";
+  if (status === 403) return "You are not allowed to perform this action.";
+  if (status === 404) return "The requested resource was not found.";
+  if (status === 409) return "This request conflicts with existing data.";
+  if (status === 413) return "The uploaded file is too large.";
+  if (status === 422) return "Please check the submitted data.";
+  if (status >= 500) return "The server could not complete the request. Please try again later.";
+  return `Request failed (HTTP ${status}).`;
+}
+
 export class ApiError extends Error {
   status: number;
 
@@ -41,16 +84,30 @@ async function requestJson<T>(
   }
   headers.set("Accept-Language", currentLanguage());
 
-  const response = await fetch(`${API_BASE_URL}${path}`, { ...options, headers });
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, { ...options, headers });
+  } catch (error: unknown) {
+    if (error instanceof DOMException && error.name === "AbortError") throw error;
+    throw new ApiError(
+      currentLanguage() === "pt"
+        ? "Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente."
+        : "Could not connect to the server. Check your connection and try again.",
+      0,
+    );
+  }
   if (!response.ok) {
-    let detail = `Erro ${response.status}`;
+    let detail =
+      currentLanguage() === "pt"
+        ? `Erro ${response.status}`
+        : `Request failed (HTTP ${response.status}).`;
     try {
       const errBody = (await response.json()) as { detail?: string };
       if (errBody.detail) detail = errBody.detail;
     } catch {
       // ignora corpo não-JSON
     }
-    throw new ApiError(detail, response.status);
+    throw new ApiError(httpErrorMessage(detail, response.status), response.status);
   }
   if (response.status === 204) {
     return undefined as T;
@@ -187,20 +244,41 @@ export async function downloadPropertyPdfReport(
   propertyId: string,
 ): Promise<void> {
   const language = currentLanguage();
-  const response = await fetch(`${API_BASE_URL}/api/v1/properties/${propertyId}/reports/pdf?lang=${language}`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${token}`,
-      "Accept-Language": language,
-    },
-  });
+  let response: Response;
+  try {
+    response = await fetch(
+      `${API_BASE_URL}/api/v1/properties/${propertyId}/reports/pdf?lang=${language}`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Accept-Language": language,
+        },
+      },
+    );
+  } catch (error: unknown) {
+    throw new ApiError(
+      language === "pt"
+        ? "Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente."
+        : "Could not connect to the server. Check your connection and try again.",
+      0,
+    );
+  }
   if (!response.ok) {
-    throw new ApiError("Falha ao gerar relatório PDF.", response.status);
+    throw new ApiError(
+      httpErrorMessage(
+        language === "pt" ? "Falha ao gerar relatório PDF." : "Failed to generate PDF report.",
+        response.status,
+      ),
+      response.status,
+    );
   }
   const blob = await response.blob();
   const disposition = response.headers.get("Content-Disposition") ?? "";
   const match = disposition.match(/filename="([^"]+)"/);
-  const filename = match?.[1] ?? "relatorio-curupira.pdf";
+  const filename =
+    match?.[1] ??
+    (language === "pt" ? "relatorio-monitoramento-florestal.pdf" : "forest-monitoring-report.pdf");
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;

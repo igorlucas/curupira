@@ -95,7 +95,7 @@ class BiomassEstimationResult:
     """Resultado da estimativa relativa de biomassa (% no mês)."""
 
     monthly_variation_pct: float
-    note: str = "Estimativa relativa baseada em variação espectral Sentinel-2"
+    note: str = "Estimativa relativa baseada em variação espectral de satélite"
 
 
 class BiomassEstimationStrategy(Protocol):

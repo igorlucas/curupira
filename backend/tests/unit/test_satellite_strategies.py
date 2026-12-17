@@ -56,7 +56,7 @@ def test_biomass_estimation_weighted_by_area_for_gain_and_stability() -> None:
         ]
     )
     assert result.monthly_variation_pct == pytest.approx(4.0)
-    assert "Sentinel-2" in result.note
+    assert "satélite" in result.note
 
 
 def test_biomass_estimation_empty_or_zero_area_returns_zero() -> None:

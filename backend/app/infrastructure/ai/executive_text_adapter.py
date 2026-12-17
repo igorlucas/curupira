@@ -105,7 +105,7 @@ class DeterministicExecutiveTextGenerator(ExecutiveTextGeneratorPort):
         obs_info = (
             f"última leitura limpa em {data.last_valid_observation_at.strftime('%d/%m/%Y')}"
             if data.last_valid_observation_at
-            else "sem leitura Sentinel-2 limpa registrada até o momento"
+            else "sem leitura limpa de satélite registrada até o momento"
         )
         stale_note = (
             " (defasagem superior a 20 dias por nuvens ou sem coleta)" if data.is_stale else ""
@@ -154,7 +154,7 @@ class DeterministicExecutiveTextGenerator(ExecutiveTextGeneratorPort):
         recs: list[str] = []
         if not data.last_valid_observation_at or data.is_stale:
             recs.append(
-                "Aguardar ou sincronizar nova passagem Sentinel-2 sem cobertura de nuvens "
+                "Aguardar ou sincronizar nova passagem de satélite sem cobertura de nuvens "
                 "para atualizar os índices espectrais."
             )
         if data.critical_plots_count > 0 or data.alerts:
@@ -184,7 +184,7 @@ class DeterministicExecutiveTextGenerator(ExecutiveTextGeneratorPort):
         obs_info = (
             f"last clean reading on {data.last_valid_observation_at.strftime('%m/%d/%Y')}"
             if data.last_valid_observation_at
-            else "no clean Sentinel-2 reading recorded yet"
+            else "no clean satellite reading recorded yet"
         )
         stale_note = (
             " (stale by more than 20 days due to clouds or no collection)"
@@ -236,7 +236,7 @@ class DeterministicExecutiveTextGenerator(ExecutiveTextGeneratorPort):
         recs: list[str] = []
         if not data.last_valid_observation_at or data.is_stale:
             recs.append(
-                "Wait for or synchronize a new Sentinel-2 pass without cloud coverage "
+                "Wait for or synchronize a new satellite pass without cloud coverage "
                 "to update the spectral indices."
             )
         if data.critical_plots_count > 0 or data.alerts:

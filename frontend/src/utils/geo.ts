@@ -5,16 +5,16 @@ export interface LatLngPoint {
   lng: number;
 }
 
-export function formatArea(areaHa: number, unit: AreaUnit): string {
+export function formatArea(areaHa: number, unit: AreaUnit, locale = "pt-BR"): string {
   if (unit === "km2") {
     const km2 = areaHa * 0.01;
-    return `${km2.toLocaleString("pt-BR", { maximumFractionDigits: 4 })} km²`;
+    return `${km2.toLocaleString(locale, { maximumFractionDigits: 4 })} km²`;
   }
   if (unit === "m2") {
     const m2 = areaHa * 10_000;
-    return `${m2.toLocaleString("pt-BR", { maximumFractionDigits: 0 })} m²`;
+    return `${m2.toLocaleString(locale, { maximumFractionDigits: 0 })} m²`;
   }
-  return `${areaHa.toLocaleString("pt-BR", { maximumFractionDigits: 2 })} ha`;
+  return `${areaHa.toLocaleString(locale, { maximumFractionDigits: 2 })} ha`;
 }
 
 const EARTH_RADIUS_M = 6378137;
