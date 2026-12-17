@@ -41,7 +41,7 @@ Não uses túnel SSH.
 
 ## 2. Web Service da API
 
-Repositório `igorlucas/curupira`, branch `main`, runtime Docker.
+Repositório `igorlucas/curupira`, branch `dev`, runtime Docker. O Web Service e o Static Site usam essa branch. A troca é feita no painel do Render; o repositório não altera a branch do serviço.
 
 | Campo | Valor |
 | --- | --- |

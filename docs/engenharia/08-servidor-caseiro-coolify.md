@@ -197,7 +197,7 @@ Quando este servidor for o único ambiente público:
 1. Crie o GitHub Environment `production`.
 2. Cadastre `COOLIFY_WEBHOOK_URL`, `COOLIFY_APP_URL` e `COOLIFY_API_URL`.
 3. Crie a variable `COOLIFY_DEPLOY` com o valor `true`.
-4. Faça merge ou push na `main`.
+4. Faça push na `dev`. O job de deploy só dispara nessa branch.
 5. Confirme que backend, frontend e Compose passaram no CI.
 6. Confirme que o webhook acionou o deploy no Coolify e que `/version.txt`
    devolve o SHA do checkout que o Coolify construiu.

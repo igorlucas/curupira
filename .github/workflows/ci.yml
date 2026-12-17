@@ -7,9 +7,9 @@ concurrency:
 on:
   workflow_dispatch:
   pull_request:
-    branches: [main]
+    branches: [main, dev]
   push:
-    branches: [main]
+    branches: [main, dev]
 
 jobs:
   backend:
@@ -118,7 +118,7 @@ jobs:
             config >/dev/null
 
   deploy:
-    if: vars.COOLIFY_DEPLOY == 'true' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
+    if: vars.COOLIFY_DEPLOY == 'true' && github.ref == 'refs/heads/dev' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     concurrency:
       group: curupira-production
       cancel-in-progress: false
