@@ -130,7 +130,10 @@ jobs:
         env:
           COOLIFY_WEBHOOK_URL: ${{ secrets.COOLIFY_WEBHOOK_URL }}
         run: |
-          test -n "$COOLIFY_WEBHOOK_URL"
+          if [ -z "$COOLIFY_WEBHOOK_URL" ]; then
+            echo "COOLIFY_WEBHOOK_URL is not set; skipping Coolify deploy."
+            exit 0
+          fi
           curl --fail-with-body --silent --show-error \
             --request POST \
             --retry 3 \
@@ -142,7 +145,10 @@ jobs:
         env:
           COOLIFY_APP_URL: ${{ secrets.COOLIFY_APP_URL }}
         run: |
-          test -n "$COOLIFY_APP_URL"
+          if [ -z "$COOLIFY_APP_URL" ]; then
+            echo "COOLIFY_APP_URL is not set; skipping frontend health check."
+            exit 0
+          fi
           for attempt in $(seq 1 30); do
             if curl --fail --silent --show-error --max-time 10 "$COOLIFY_APP_URL" >/dev/null; then
               exit 0
@@ -156,7 +162,10 @@ jobs:
         env:
           COOLIFY_API_URL: ${{ secrets.COOLIFY_API_URL }}
         run: |
-          test -n "$COOLIFY_API_URL"
+          if [ -z "$COOLIFY_API_URL" ]; then
+            echo "COOLIFY_API_URL is not set; skipping API health check."
+            exit 0
+          fi
           for attempt in $(seq 1 30); do
             if curl --fail --silent --show-error --max-time 10 \
               "$COOLIFY_API_URL/api/v1/health" >/tmp/curupira-health.json; then
